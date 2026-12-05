@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  eligibleAudienceIds,
   missingAssignments,
   modeFromCoverage,
   planPublishAudience,
@@ -90,3 +91,56 @@ describe("topUpAfterPublish", () => {
     expect(new Set(missing).size).toBe(missing.length);
   });
 });
+
+describe("eligibleAudienceIds", () => {
+  it("returns all approved teacher-linked students when the assessment has no group links", () => {
+    expect(
+      eligibleAudienceIds({
+        linkedIds: ["student-1", "student-2", "student-2"],
+        groupMemberIds: [],
+        hasGroupLinks: false,
+      }),
+    ).toEqual(["student-1", "student-2"]);
+  });
+
+  it("restricts a grouped assessment to approved group members who are also linked to the teacher", () => {
+    expect(
+      eligibleAudienceIds({
+        linkedIds: ["student-1", "student-2", "student-3"],
+        groupMemberIds: ["student-2", "student-3", "outside-student"],
+        hasGroupLinks: true,
+      }),
+    ).toEqual(["student-2", "student-3"]);
+  });
+
+  it("returns an empty audience when linked groups have no approved linked members", () => {
+    expect(
+      eligibleAudienceIds({
+        linkedIds: ["student-1", "student-2"],
+        groupMemberIds: [],
+        hasGroupLinks: true,
+      }),
+    ).toEqual([]);
+  });
+
+  it("does not admit a group member who is not an approved student of the teacher", () => {
+    expect(
+      eligibleAudienceIds({
+        linkedIds: ["student-1"],
+        groupMemberIds: ["student-1", "outside-student"],
+        hasGroupLinks: true,
+      }),
+    ).toEqual(["student-1"]);
+  });
+
+  it("deduplicates students who belong to more than one linked group", () => {
+    expect(
+      eligibleAudienceIds({
+        linkedIds: ["student-1", "student-2"],
+        groupMemberIds: ["student-1", "student-1", "student-2"],
+        hasGroupLinks: true,
+      }),
+    ).toEqual(["student-1", "student-2"]);
+  });
+});
+

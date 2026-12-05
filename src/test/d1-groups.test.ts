@@ -32,6 +32,7 @@ import {
   updateTeacherGroup,
 } from "@/server/d1-groups";
 import { assignGroupExam, listGroupExams, listTeacherAssessments } from "@/server/d1-group-exams";
+import { setAssessmentStatus, setAudienceEveryone } from "@/server/d1-assessments";
 import type { D1Database, D1Statement } from "@/server/d1-auth-store";
 
 type MemberStatus = "pending" | "approved" | "rejected";
@@ -183,7 +184,15 @@ function fakeDb(s: State): D1Database {
     if (sql.startsWith("INSERT INTO teacher_groups")) return "insertGroup";
     if (sql.startsWith("INSERT INTO group_members")) return "insertMember";
     if (sql.startsWith("INSERT INTO teacher_students")) return "insertLink";
-    if (sql.startsWith("INSERT INTO assessment_assignments")) return "insertAssignment";
+    // GAP 5 (found by running the C-2 tests): setAssessmentStatus and
+    // setAudienceEveryone insert with "INSERT OR IGNORE INTO ...", not
+    // "INSERT INTO ...", so the old prefix never matched and the rows
+    // were silently dropped by the default no-op branch.
+    if (
+      sql.startsWith("INSERT INTO assessment_assignments") ||
+      sql.startsWith("INSERT OR IGNORE INTO assessment_assignments")
+    )
+      return "insertAssignment";
     if (sql.startsWith("INSERT INTO group_exams")) return "insertGroupExam";
     if (sql.startsWith("INSERT INTO audit_log")) return "insertAudit";
     if (sql.startsWith("UPDATE teacher_groups SET")) return "updateGroup";
@@ -221,6 +230,61 @@ function fakeDb(s: State): D1Database {
       if (sql.includes("g.teacher_id = ?")) return "hasApprovedGroup";
       if (sql.includes("gm.status = 'pending'")) return "pendingRequests";
       return "studentGroups";
+    }
+    // C-2 grouped-audience branches. All of these must sit BEFORE
+    // existingAssignments below: its substring ("FROM
+    // assessment_assignments WHERE assessment_id = ?") also matches
+    // the all-assignments read and the DELETE, and its handler filters
+    // by group (params[1]), so it would return [] for the fix's
+    // one-param queries.
+    if (sql.includes("FROM questions q LEFT JOIN question_keys")) {
+      return "publishQuestions";
+    }
+    if (
+      sql.includes("SELECT DISTINCT gm.student_id") &&
+      sql.includes("FROM group_members gm") &&
+      sql.includes("JOIN group_exams ge ON ge.group_id = gm.group_id") &&
+      sql.includes("WHERE ge.assessment_id = ?") &&
+      sql.includes("gm.status = 'approved'")
+    ) {
+      return "approvedMembersForAssessment";
+    }
+    if (sql.startsWith("SELECT group_id FROM group_exams WHERE assessment_id = ?")) {
+      return "groupIdsForAssessment";
+    }
+    // Exact match on purpose (NOT startsWith): the existing-assignments
+    // query shares this prefix but appends "AND student_id IN (...)" and
+    // binds (assessmentId, groupId). startsWith would swallow it and
+    // break the group filter in existingAssignments.
+    if (sql === "SELECT student_id FROM assessment_assignments WHERE assessment_id = ?") {
+      return "allAssignmentsForAssessment";
+    }
+    if (
+      sql.startsWith(
+        "DELETE FROM assessment_assignments WHERE assessment_id = ? AND student_id = ?",
+      )
+    ) {
+      return "deleteAssignment";
+    }
+    if (
+      sql.includes("FROM teacher_students") &&
+      sql.includes("WHERE teacher_id = ?") &&
+      sql.includes("status = 'approved'")
+    ) {
+      return "approvedTeacherLinks";
+    }
+    // ownAssessment's row read ("SELECT * ...") must not fall into
+    // assessmentOwner: that first() returns { one: 1 } with no status
+    // or title, and setAssessmentStatus would throw INVALID_TRANSITION
+    // (TRANSITIONS[undefined]). This branch returns the full row.
+    if (sql.startsWith("SELECT * FROM assessments WHERE id = ? AND teacher_id = ?")) {
+      return "assessmentRow";
+    }
+    if (sql.startsWith("UPDATE assessments SET status")) {
+      return "updateAssessmentStatus";
+    }
+    if (sql.startsWith("UPDATE assessments SET audience_mode")) {
+      return "updateAssessmentAudienceMode";
     }
     // Checked BEFORE the member-list queries: the existing-assignments
     // query embeds the approved-members subquery, so substring order
@@ -283,6 +347,28 @@ function fakeDb(s: State): D1Database {
             );
           });
           return (found ? { one: 1 } : null) as unknown as T | null;
+        }
+        case "assessmentRow": {
+          const a = s.assessments.get(params[0] as string);
+          if (!a || a.teacherId !== params[1]) return null;
+          // Full row (ownAssessment reads status/title); shaped like the
+          // real AssessmentRow for the fields the code under test reads.
+          return {
+            id: a.id,
+            teacher_id: a.teacherId,
+            subject_id: null,
+            title: a.title,
+            grade_level: "",
+            instructions: "",
+            status: a.status,
+            audience_mode: a.audienceMode,
+            duration_minutes: null,
+            max_attempts: 1,
+            starts_at: null,
+            due_at: a.dueAt,
+            auto_whatsapp_send: 0,
+            created_at: a.createdAt,
+          } as unknown as T | null;
         }
         case "assessmentOwner": {
           const a = s.assessments.get(params[0] as string);
@@ -443,6 +529,64 @@ function fakeDb(s: State): D1Database {
               )
               .map((student_id) => ({ student_id })) as unknown as T[],
           };
+        case "groupIdsForAssessment": {
+          const assessmentId = params[0] as string;
+          return {
+            results: [...s.groupExams]
+              .filter((key) => key.endsWith(`:${assessmentId}`))
+              .map((key) => ({ group_id: key.split(":")[0] as string })) as unknown as T[],
+          };
+        }
+        case "allAssignmentsForAssessment": {
+          const assessmentId = params[0] as string;
+          return {
+            results: [...s.assignments]
+              .filter((key) => key.startsWith(`${assessmentId}:`))
+              .map((key) => ({ student_id: key.split(":")[1] as string })) as unknown as T[],
+          };
+        }
+        case "approvedTeacherLinks": {
+          const teacherId = params[0] as string;
+          return {
+            results: [...s.links.entries()]
+              .filter(([key, status]) => key.startsWith(`${teacherId}:`) && status === "approved")
+              .map(([key]) => ({ student_id: key.split(":")[1] as string })) as unknown as T[],
+          };
+        }
+        case "publishQuestions":
+          return {
+            results: [
+              {
+                id: "q1",
+                prompt: "What is 2+2?",
+                type: "mcq",
+                options: '["3","4"]',
+                correct_answer: "4",
+                rubric: null,
+              },
+            ] as unknown as T[],
+          };
+        case "approvedMembersForAssessment": {
+          const assessmentId = params[0] as string;
+          const linkedGroupIds = new Set(
+            [...s.groupExams]
+              .filter((key) => key.endsWith(`:${assessmentId}`))
+              .map((key) => key.split(":")[0] as string),
+          );
+          const studentIds = new Set(
+            [...s.members.values()]
+              .filter(
+                (member) =>
+                  linkedGroupIds.has(member.groupId) && member.status === "approved",
+              )
+              .map((member) => member.studentId),
+          );
+          return {
+            results: [...studentIds].map((studentId) => ({
+              student_id: studentId,
+            })) as unknown as T[],
+          };
+        }
         default:
           return { results: [] };
       }
@@ -575,6 +719,28 @@ function fakeDb(s: State): D1Database {
         case "updateLinkPending": {
           const key = `${params[1]}:${params[2]}`;
           if (s.links.get(key) === "rejected") s.links.set(key, "pending");
+          return undefined;
+        }
+        case "deleteAssignment": {
+          s.assignments.delete(`${params[0]}:${params[1]}`);
+          return undefined;
+        }
+        case "updateAssessmentStatus": {
+          // Bind order in setAssessmentStatus: status, now, mode, id,
+          // teacherId. mode is null for non-publish transitions, so
+          // COALESCE keeps the old audience_mode — mirror that here.
+          const row = s.assessments.get(params[3] as string);
+          if (row) {
+            row.status = params[0] as string;
+            if (params[2]) row.audienceMode = params[2] as string;
+          }
+          return undefined;
+        }
+        case "updateAssessmentAudienceMode": {
+          // setAudienceEveryone's UPDATE is the literal form
+          // (SET audience_mode = 'auto_all', binds id, teacherId).
+          const row = s.assessments.get(params[0] as string);
+          if (row) row.audienceMode = "auto_all";
           return undefined;
         }
         case "deleteGroup": {
@@ -902,5 +1068,136 @@ describe("assign group exam", () => {
       (await listTeacherAssessments(db, "t1", "school_teacher")).map((a) => a.id).sort(),
     ).toEqual(["a1", "a2", "a3"]);
     expect((await listTeacherAssessments(db, "t2", "tutor")).map((a) => a.id)).toEqual(["a4"]);
+  });
+});
+
+describe("C-2 grouped assessment audience", () => {
+  it("publishes a grouped auto_all assessment only to approved linked-group members and deletes stale outside assignments", async () => {
+    const s = baseState();
+    const db = fakeDb(s);
+
+    // a3 belongs to teacher t1 and is linked to g1.
+    // g1 approved members: s1 only.
+    // t1 approved linked students: s1 and s6.
+    // s6 is approved for the teacher, but not an approved member of g1
+    // (s6 is pending in g1), so it must not remain assigned.
+    s.assessments.set("a3", {
+      ...(s.assessments.get("a3") as NonNullable<ReturnType<typeof s.assessments.get>>),
+      status: "draft",
+      audienceMode: "auto_all",
+    });
+    s.groupExams.add("g1:a3");
+    s.assignments.add("a3:s1");
+    s.assignments.add("a3:s6");
+
+    const result = await setAssessmentStatus(db, "t1", "a3", "published");
+
+    expect(result).toEqual({ reach: 1, mode: "auto_all" });
+    expect(s.assignments.has("a3:s1")).toBe(true);
+    expect(s.assignments.has("a3:s6")).toBe(false);
+    expect([...s.assignments].filter((key) => key.startsWith("a3:")).sort()).toEqual(["a3:s1"]);
+    expect(s.assessments.get("a3")?.status).toBe("published");
+    expect(s.assessments.get("a3")?.audienceMode).toBe("auto_all");
+  });
+
+  it("assignGroupExam removes existing wide assignments outside the newly linked groups", async () => {
+    const s = baseState();
+    const db = fakeDb(s);
+
+    // a1 is an ungrouped published auto_all assessment owned by t1.
+    // It already has a wide assignment set.
+    s.assignments.add("a1:s1");
+    s.assignments.add("a1:s6");
+
+    // Link g1 to a1. g1 approved member among t1's approved links is s1 only.
+    // s6 is a t1-approved student, but not approved in g1, so the new
+    // cleanup after group_exams insert must remove a1:s6 immediately.
+    await assignGroupExam(db, "t1", "school_teacher", "g1", "a1");
+
+    expect(s.groupExams.has("g1:a1")).toBe(true);
+    expect(s.assignments.has("a1:s1")).toBe(true);
+    expect(s.assignments.has("a1:s6")).toBe(false);
+    expect([...s.assignments].filter((key) => key.startsWith("a1:")).sort()).toEqual(["a1:s1"]);
+  });
+
+  it("setAudienceEveryone uses linked-group approved members for grouped assessments and keeps ungrouped behaviour unchanged", async () => {
+    const s = baseState();
+    const db = fakeDb(s);
+
+    // Grouped assessment: a3 is linked to g1.
+    // Existing state includes a3:s1. Add stale outside assignment a3:s6.
+    // s6 is approved for teacher t1, but not approved in g1.
+    s.groupExams.add("g1:a3");
+    s.assignments.add("a3:s1");
+    s.assignments.add("a3:s6");
+
+    const grouped = await setAudienceEveryone(db, "t1", "a3");
+
+    expect(grouped).toEqual({ count: 1 });
+    expect(s.assignments.has("a3:s1")).toBe(true);
+    expect(s.assignments.has("a3:s6")).toBe(false);
+    expect([...s.assignments].filter((key) => key.startsWith("a3:")).sort()).toEqual(["a3:s1"]);
+    expect(s.assessments.get("a3")?.audienceMode).toBe("auto_all");
+
+    // Ungrouped regression: a fresh ungrouped assessment owned by t1 still
+    // means all approved teacher-linked students.
+    s.assessments.set("a-ungrouped", {
+      ...(s.assessments.get("a1") as NonNullable<ReturnType<typeof s.assessments.get>>),
+      id: "a-ungrouped",
+      teacherId: "t1",
+      status: "draft",
+      audienceMode: "explicit",
+    });
+
+    const ungrouped = await setAudienceEveryone(db, "t1", "a-ungrouped");
+
+    expect(ungrouped).toEqual({ count: 2 });
+    expect(s.assignments.has("a-ungrouped:s1")).toBe(true);
+    expect(s.assignments.has("a-ungrouped:s6")).toBe(true);
+    expect([...s.assignments].filter((key) => key.startsWith("a-ungrouped:")).sort()).toEqual([
+      "a-ungrouped:s1",
+      "a-ungrouped:s6",
+    ]);
+    expect(s.assessments.get("a-ungrouped")?.audienceMode).toBe("auto_all");
+  });
+
+  it("publishes a grouped assessment to the union of approved members across two linked groups", async () => {
+    const s = baseState();
+    const db = fakeDb(s);
+
+    // a3 is linked to g1 (s1 approved). Link g3 too (s6 approved in g3),
+    // and make s1 an approved member of g3 as well, so the union must
+    // dedup s1 to a single assignment row.
+    s.assessments.set("a3", {
+      ...(s.assessments.get("a3") as NonNullable<ReturnType<typeof s.assessments.get>>),
+      status: "draft",
+      audienceMode: "auto_all",
+    });
+    s.members.set("g3:s1", {
+      groupId: "g3",
+      studentId: "s1",
+      status: "approved",
+      requestedAt: "2026-11-02T00:00:00.000Z",
+    });
+    s.groupExams.add("g3:a3");
+    // Start with no assignments so publish auto-assigns the union: a
+    // partially covered audience stays "explicit" by the publish rule,
+    // so a leftover base row would keep the exam from widening.
+    s.assignments.delete("a3:s1");
+    // Stale outside row: s2 is pending in g1 and in no linked group.
+    s.assignments.add("a3:s2");
+
+    const result = await setAssessmentStatus(db, "t1", "a3", "published");
+
+    expect(result).toEqual({ reach: 2, mode: "auto_all" });
+    expect(s.assignments.has("a3:s1")).toBe(true);
+    expect(s.assignments.has("a3:s6")).toBe(true);
+    expect(s.assignments.has("a3:s2")).toBe(false);
+    expect([...s.assignments].filter((key) => key.startsWith("a3:")).sort()).toEqual([
+      "a3:s1",
+      "a3:s6",
+    ]);
+    expect(s.assessments.get("a3")?.status).toBe("published");
+    expect(s.assessments.get("a3")?.audienceMode).toBe("auto_all");
   });
 });

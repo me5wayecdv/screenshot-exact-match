@@ -42,6 +42,10 @@ import type { AuthSession } from "@/lib/cloudflare-auth";
 import { requireCloudflareAuth } from "@/server/d1-session";
 import { GroupError, isGroupOwner, isTeacherRole } from "@/server/d1-groups";
 import { appendAuditLog } from "@/server/d1-admin";
+import {
+  effectiveAudienceIds,
+  removeAssignmentsOutsideAudience,
+} from "@/server/d1-assessments";
 import { requireObject, requireString } from "@/server/validate";
 
 export type GroupExam = {
@@ -151,6 +155,12 @@ export async function assignGroupExam(
     )
     .bind(groupId, assessmentId)
     .run();
+  // Linking a group changes what "everyone" means for this assessment.
+  // Remove any older assignment rows outside the union of approved
+  // members of all currently linked groups before adding this group's
+  // approved members.
+  const audience = await effectiveAudienceIds(db, teacherId, assessmentId);
+  await removeAssignmentsOutsideAudience(db, assessmentId, audience);
   const { results: approved } = await db
     .prepare("SELECT student_id FROM group_members WHERE group_id = ? AND status = 'approved'")
     .bind(groupId)
