@@ -4,7 +4,7 @@ import { useI18n } from "@/lib/i18n";
  * The Qayyimni mark: a geometric ق whose two dots tell the product story.
  * The first dot (right, where Arabic reading starts) is the suggestion; the
  * second, bronze dot is the teacher's last word. The tile is one flat colour —
- * graphite on light surfaces, white on dark ones — with no gradient.
+ * teal-ink on light surfaces, white on dark ones — with no gradient.
  * See docs/brand.md.
  *
  * Colours come from the design tokens in styles.css, so the mark follows the
@@ -17,14 +17,14 @@ export function BrandMark({
   tile = true,
 }: {
   className?: string;
-  /** Use on dark surfaces: white tile, teal dot. */
+  /** Use on dark surfaces: white tile, ink glyph. */
   onDark?: boolean;
   /** `false` draws the bare glyph in currentColor (single colour). */
   tile?: boolean;
 }) {
-  const glyph = tile ? (onDark ? "stroke-[#0d1420]" : "stroke-white") : "stroke-current";
-  const firstDot = tile ? (onDark ? "fill-[#0d1420]" : "fill-white") : "fill-current";
-  const lastDot = tile ? "fill-[#ff6b4a]" : "fill-current";
+  const glyph = tile ? (onDark ? "stroke-sidebar" : "stroke-white") : "stroke-current";
+  const firstDot = tile ? (onDark ? "fill-sidebar" : "fill-white") : "fill-current";
+  const lastDot = tile ? "fill-sidebar-primary" : "fill-current";
   return (
     <svg
       viewBox="0 0 64 64"
@@ -33,7 +33,7 @@ export function BrandMark({
       className={`h-8 w-8 shrink-0 ${className}`}
     >
       {tile && (
-        <rect width="64" height="64" rx="14" className={onDark ? "fill-white" : "fill-[#132038]"} />
+        <rect width="64" height="64" rx="14" className={onDark ? "fill-white" : "fill-sidebar"} />
       )}
       <g
         transform="translate(4 -1.5)"
@@ -56,7 +56,7 @@ export function BrandMark({
 
 /**
  * The two dots on their own: the brand's signature motif. First dot is the
- * suggestion, the saffron one is the teacher's last word. Use sparingly, as a
+ * suggestion, the bronze one is the teacher's last word. Use sparingly, as a
  * bullet or section marker, not as decoration everywhere.
  */
 export function TwoDots({ className = "" }: { className?: string }) {
