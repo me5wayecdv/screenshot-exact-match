@@ -12,10 +12,7 @@ import { AssessmentReportQuestions } from "@/components/assessment-report-questi
 import { IntegritySummary } from "@/components/integrity-summary";
 import { WhatsAppReportSection } from "@/components/whatsapp-report-section";
 import { SoonItem, isPilotSoonFeature } from "@/components/pilot-soon";
-import {
-  ExamPrintSheets,
-  type StudentPrintQuestion,
-} from "@/components/exam-print-sheets";
+import { ExamPrintSheets, type StudentPrintQuestion } from "@/components/exam-print-sheets";
 import type { PrintQuestion } from "@/lib/print-exam";
 import { gradesToCsv, questionsToCsv } from "@/lib/lms-export";
 import { latestSubmittedPerStudent } from "@/lib/exam-attempt";
@@ -205,8 +202,7 @@ function AssessmentReportPage() {
   // The print pack needs both halves loaded, and at least one question.
   const printStudentQuestions = printQuestionsQuery.data?.questions ?? null;
   const printBuilder = builderQuery.data ?? null;
-  const printReady =
-    !!printStudentQuestions && printStudentQuestions.length > 0 && !!printBuilder;
+  const printReady = !!printStudentQuestions && printStudentQuestions.length > 0 && !!printBuilder;
 
   function downloadCsv(filename: string, csv: string) {
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });

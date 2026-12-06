@@ -90,7 +90,10 @@ function StudentQuestion({ q, index }: { q: StudentPrintQuestion; index: number 
         <div className="mt-2 space-y-1.5">
           {q.options.map((opt, oi) => (
             <div key={oi} className="flex items-center gap-2 text-sm">
-              <span aria-hidden="true" className="inline-block size-4 shrink-0 border border-black" />
+              <span
+                aria-hidden="true"
+                className="inline-block size-4 shrink-0 border border-black"
+              />
               <span>{opt}</span>
             </div>
           ))}
@@ -106,7 +109,9 @@ function StudentQuestion({ q, index }: { q: StudentPrintQuestion; index: number 
           </span>
         </div>
       )}
-      {(q.type === "short_answer" || q.type === "written") && <RuledLines count={writingLines(q)} />}
+      {(q.type === "short_answer" || q.type === "written") && (
+        <RuledLines count={writingLines(q)} />
+      )}
     </div>
   );
 }

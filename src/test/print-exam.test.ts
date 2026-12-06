@@ -52,7 +52,9 @@ describe("isBubbleQuestion", () => {
   it("true/false and 2..6 option MCQs are bubble questions", () => {
     expect(isBubbleQuestion(q({ type: "true_false" }))).toBe(true);
     expect(isBubbleQuestion(q({ type: "mcq", options: ["a", "b"] }))).toBe(true);
-    expect(isBubbleQuestion(q({ type: "mcq", options: ["1", "2", "3", "4", "5", "6"] }))).toBe(true);
+    expect(isBubbleQuestion(q({ type: "mcq", options: ["1", "2", "3", "4", "5", "6"] }))).toBe(
+      true,
+    );
   });
   it("MCQs with 7+ or fewer than 2 options, and text types, are not", () => {
     expect(isBubbleQuestion(q({ type: "mcq", options: ["1", "2", "3", "4", "5", "6", "7"] }))).toBe(
