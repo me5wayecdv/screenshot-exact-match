@@ -353,9 +353,7 @@ export async function removeAssignmentsOutsideAudience(
 
   const statements = outside.map((studentId) =>
     db
-      .prepare(
-        "DELETE FROM assessment_assignments WHERE assessment_id = ? AND student_id = ?",
-      )
+      .prepare("DELETE FROM assessment_assignments WHERE assessment_id = ? AND student_id = ?")
       .bind(assessmentId, studentId),
   );
 

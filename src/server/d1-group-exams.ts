@@ -42,10 +42,7 @@ import type { AuthSession } from "@/lib/cloudflare-auth";
 import { requireCloudflareAuth } from "@/server/d1-session";
 import { GroupError, isGroupOwner, isTeacherRole } from "@/server/d1-groups";
 import { appendAuditLog } from "@/server/d1-admin";
-import {
-  effectiveAudienceIds,
-  removeAssignmentsOutsideAudience,
-} from "@/server/d1-assessments";
+import { effectiveAudienceIds, removeAssignmentsOutsideAudience } from "@/server/d1-assessments";
 import { requireObject, requireString } from "@/server/validate";
 
 export type GroupExam = {

@@ -576,8 +576,7 @@ function fakeDb(s: State): D1Database {
           const studentIds = new Set(
             [...s.members.values()]
               .filter(
-                (member) =>
-                  linkedGroupIds.has(member.groupId) && member.status === "approved",
+                (member) => linkedGroupIds.has(member.groupId) && member.status === "approved",
               )
               .map((member) => member.studentId),
           );

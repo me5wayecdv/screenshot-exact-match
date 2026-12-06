@@ -158,10 +158,7 @@ function fakeDb(state: State): D1Database {
         // groups is returned once.
         const approvedStudentIds = new Set(
           [...state.groupMembers.values()]
-            .filter(
-              (member) =>
-                linkedGroupIds.has(member.groupId) && member.status === "approved",
-            )
+            .filter((member) => linkedGroupIds.has(member.groupId) && member.status === "approved")
             .map((member) => member.studentId),
         );
         return {
@@ -526,9 +523,9 @@ describe("C-2 grouped assessment audience", () => {
     // of any linked group.
     const db = fakeDb(state);
 
-    await expect(
-      toggleAssignment(db, "teacher-1", "ex1", "student-b", true),
-    ).rejects.toThrow("NOT_FOUND");
+    await expect(toggleAssignment(db, "teacher-1", "ex1", "student-b", true)).rejects.toThrow(
+      "NOT_FOUND",
+    );
 
     expect(state.assignments.has("ex1:student-b")).toBe(false);
     expect([...state.assignments].filter((key) => key.startsWith("ex1:"))).toEqual([]);
