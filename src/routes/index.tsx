@@ -31,21 +31,25 @@ export const Route = createFileRoute("/")({
   component: Landing,
 });
 
-const INK = "#eef2f8";
-const PINE = "#ff6b4a";
-const PINE_DARK = "#e04a2a";
-const PAPER = "#0d1420";
-const TINT = "#1b2436";
-const LINE = "#26324a";
-const MUTED = "#93a2b8";
-const PANEL = "#141e30";
-const CARD_BG = "#ffffff";
-const CARD_SOFT = "#f7f6fb";
-const CARD_INK = "#1e1b34";
-const CARD_MUTED = "#5b5870";
-const CARD_LINE = "#e4e2f0";
-const CARD_TINT = "#eeedfb";
-const DARKLOGO = true;
+const INK = "#172126";
+const TEAL = "#0E5F66";
+const TEAL_DARK = "#0A4C52";
+const BRONZE = "#B8792E";
+const PAPER = "#F7F1E6";
+const TINT = "#EFE6D6";
+const LINE = "#E3D7C6";
+const MUTED = "#6B6355";
+const PANEL = "#FFFDF8";
+const PANEL_SOFT = "#FBF6ED";
+const DEEP = "#10343A";
+const DEEP_LINE = "#1D5159";
+const DEEP_MUTED = "#BFD0CE";
+const CARD_BG = "#FFFFFF";
+const CARD_SOFT = "#F8F2E8";
+const CARD_INK = "#1D2B30";
+const CARD_MUTED = "#706756";
+const CARD_LINE = "#E3D7C6";
+const CARD_TINT = "#E7F2EF";
 
 const FEATURES = [
   {
@@ -84,23 +88,29 @@ function Landing() {
   return (
     <div className="flex min-h-screen flex-col" style={{ background: PAPER, color: INK }}>
       {/* Header */}
-      <header className="border-b" style={{ borderColor: LINE, background: PAPER }}>
+      <header className="border-b" style={{ borderColor: LINE, background: PANEL }}>
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5 md:px-8">
-          <Link to="/" aria-label="قيمني" className="rounded-sm" style={{ color: PINE }}>
-            <Brand onDark={DARKLOGO} />
+          <Link to="/" aria-label="قيمني" className="rounded-sm" style={{ color: TEAL }}>
+            <Brand />
           </Link>
           <div className="flex items-center gap-2.5">
             <Link
               to="/auth"
-              className="hidden rounded-lg px-4 py-2 text-sm font-semibold sm:inline-flex"
-              style={{ color: PINE }}
+              className="hidden min-h-11 items-center rounded-xl px-4 py-2 text-sm font-semibold sm:inline-flex"
+              style={{ color: TEAL }}
             >
               تسجيل الدخول
             </Link>
             <Link
               to="/auth"
-              className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-              style={{ background: PINE }}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-5 py-2 text-sm font-semibold text-white transition-colors"
+              style={{ background: TEAL }}
+              onMouseEnter={(event) => {
+                event.currentTarget.style.background = TEAL_DARK;
+              }}
+              onMouseLeave={(event) => {
+                event.currentTarget.style.background = TEAL;
+              }}
             >
               إنشاء حساب
               <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />
@@ -110,43 +120,59 @@ function Landing() {
       </header>
 
       <main>
-        <section className="mx-auto grid w-full max-w-6xl items-center gap-8 px-5 py-9 md:gap-10 md:grid-cols-[1.05fr_0.95fr] md:px-8 md:py-16">
-          <div>
+        <section className="mx-auto grid w-full max-w-6xl items-center gap-8 px-5 py-10 md:grid-cols-[1.05fr_0.95fr] md:gap-10 md:px-8 md:py-16">
+          <div className="text-center md:text-start">
             <p
               className="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[0.8rem] font-semibold"
-              style={{ borderColor: LINE, background: PANEL, color: PINE }}
+              style={{ borderColor: LINE, background: PANEL, color: TEAL }}
             >
               <Sparkles className="size-3.5" aria-hidden />
               مساعد الذكاء الاصطناعي للمدرس
             </p>
             <h1
-              className="mt-5 max-w-xl font-display text-[2rem] font-bold leading-[1.35] md:text-[2.75rem] md:leading-[1.3]"
+              className="mx-auto mt-5 max-w-xl font-display text-[2rem] font-bold leading-[1.35] md:mx-0 md:text-[2.75rem] md:leading-[1.3]"
               style={{ color: INK }}
             >
-              مساعدك الذكي <span style={{ color: PINE }}>في التدريس</span>
+              مساعدك الذكي <span style={{ color: TEAL }}>في التدريس</span>
             </h1>
-            <p className="mt-5 max-w-md text-[1rem] leading-8" style={{ color: MUTED }}>
+            <p
+              className="mx-auto mt-5 max-w-md text-[1rem] leading-8 md:mx-0"
+              style={{ color: MUTED }}
+            >
               ارفع الامتحان أو ورقة الإجابة، وراجع الدرجات المقترحة قبل ما توصل للطالب.
             </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3 md:justify-start">
               <Link
                 to="/auth"
-                className="inline-flex h-12 items-center gap-2 rounded-xl px-6 text-[0.95rem] font-bold text-white transition-opacity hover:opacity-90"
-                style={{ background: PINE }}
+                className="inline-flex min-h-11 min-w-36 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-[0.95rem] font-bold text-white transition-colors"
+                style={{ background: TEAL }}
+                onMouseEnter={(event) => {
+                  event.currentTarget.style.background = TEAL_DARK;
+                }}
+                onMouseLeave={(event) => {
+                  event.currentTarget.style.background = TEAL;
+                }}
               >
                 ابدأ دلوقتي
                 <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />
               </Link>
-              <span className="text-[0.85rem]" style={{ color: MUTED }}>
-                النتيجة متتنشرش غير بموافقتك
-              </span>
+              <a
+                href="#how-it-works"
+                className="inline-flex min-h-11 min-w-36 items-center justify-center rounded-xl border px-5 py-2.5 text-[0.95rem] font-bold transition-colors"
+                style={{ borderColor: BRONZE, color: BRONZE, background: "transparent" }}
+              >
+                شوف الخطوات
+              </a>
             </div>
+            <p className="mt-3 text-[0.85rem]" style={{ color: MUTED }}>
+              النتيجة متتنشرش غير بموافقتك
+            </p>
           </div>
 
           {/* Product mock: AI suggestion -> teacher approval */}
           <div className="relative">
             <div
-              className="rounded-2xl border p-5 shadow-[0_18px_50px_-24px_rgba(49,46,129,0.35)] md:p-6"
+              className="rounded-2xl border p-5 shadow-[0_18px_50px_-30px_rgba(23,33,38,0.28)] md:p-6"
               style={{ background: CARD_BG, borderColor: CARD_LINE }}
             >
               <div className="flex items-center justify-between">
@@ -155,7 +181,7 @@ function Landing() {
                 </p>
                 <span
                   className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[0.7rem] font-bold"
-                  style={{ background: CARD_TINT, color: PINE }}
+                  style={{ background: CARD_TINT, color: TEAL }}
                 >
                   <Sparkles className="size-3" aria-hidden />
                   اقتراح AI
@@ -172,7 +198,7 @@ function Landing() {
                   <p className="text-[0.72rem] font-semibold" style={{ color: CARD_MUTED }}>
                     الدرجة المقترحة
                   </p>
-                  <p className="font-display text-2xl font-bold" style={{ color: PINE }}>
+                  <p className="font-display text-2xl font-bold" style={{ color: TEAL }}>
                     <span>٤ من ٥</span>
                   </p>
                 </div>
@@ -184,7 +210,7 @@ function Landing() {
                 <button
                   type="button"
                   className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl text-[0.9rem] font-bold text-white"
-                  style={{ background: PINE }}
+                  style={{ background: BRONZE }}
                 >
                   <BadgeCheck className="size-4" aria-hidden />
                   اعتماد الدرجة
@@ -192,7 +218,7 @@ function Landing() {
                 <button
                   type="button"
                   className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border px-4 text-[0.9rem] font-bold"
-                  style={{ borderColor: CARD_LINE, color: PINE }}
+                  style={{ borderColor: CARD_LINE, color: BRONZE }}
                 >
                   <PencilLine className="size-4" aria-hidden />
                   تعديل
@@ -205,7 +231,7 @@ function Landing() {
         {/* Features */}
         <section className="border-t" style={{ borderColor: LINE, background: PANEL }}>
           <div className="mx-auto max-w-6xl px-5 py-10 md:px-8 md:py-14">
-            <p className="text-[0.8rem] font-bold" style={{ color: PINE }}>
+            <p className="text-[0.8rem] font-bold" style={{ color: TEAL }}>
               المميزات
             </p>
             <h2 className="mt-3 font-display text-2xl font-bold leading-snug md:text-3xl">
@@ -220,7 +246,7 @@ function Landing() {
                 >
                   <span
                     className="grid size-10 place-items-center rounded-lg"
-                    style={{ background: TINT, color: PINE }}
+                    style={{ background: TINT, color: TEAL }}
                   >
                     <Icon className="size-5" aria-hidden />
                   </span>
@@ -236,7 +262,7 @@ function Landing() {
 
         <section id="how-it-works" className="border-t" style={{ borderColor: LINE }}>
           <div className="mx-auto max-w-6xl px-5 py-10 md:px-8 md:py-14">
-            <p className="text-[0.8rem] font-bold" style={{ color: PINE }}>
+            <p className="text-[0.8rem] font-bold" style={{ color: TEAL }}>
               من البداية للنتيجة
             </p>
             <h2 className="mt-3 font-display text-2xl font-bold md:text-3xl">
@@ -261,7 +287,7 @@ function Landing() {
                 },
               ].map(({ n, title, body }) => (
                 <div key={n} className="border-t pt-4" style={{ borderColor: LINE }}>
-                  <span className="font-display text-3xl font-bold" style={{ color: PINE }}>
+                  <span className="font-display text-3xl font-bold" style={{ color: BRONZE }}>
                     {n}
                   </span>
                   <h3 className="mt-4 font-bold">{title}</h3>
@@ -277,19 +303,19 @@ function Landing() {
         <section
           id="questions"
           className="border-t"
-          style={{ borderColor: LINE, background: PANEL }}
+          style={{ borderColor: DEEP_LINE, background: DEEP, color: "#EAF2F0" }}
         >
           <div className="mx-auto grid max-w-6xl gap-7 px-5 py-10 md:grid-cols-[0.8fr_1.2fr] md:gap-16 md:px-8 md:py-14">
             <div>
-              <p className="text-[0.8rem] font-bold" style={{ color: PINE }}>
+              <p className="text-[0.8rem] font-bold" style={{ color: "#D79A4A" }}>
                 قبل ما تبدأ
               </p>
               <h2 className="mt-3 font-display text-2xl font-bold md:text-3xl">أسئلة سريعة</h2>
-              <p className="mt-4 max-w-xs text-sm leading-7" style={{ color: MUTED }}>
+              <p className="mt-4 max-w-xs text-sm leading-7" style={{ color: DEEP_MUTED }}>
                 المساعد يقترح. وإنت تراجع وتقرر.
               </p>
             </div>
-            <div className="divide-y" style={{ borderColor: LINE }}>
+            <div className="divide-y" style={{ borderColor: DEEP_LINE }}>
               {[
                 {
                   q: "الدرجة بتوصل للطالب على طول؟",
@@ -304,9 +330,9 @@ function Landing() {
                   a: "تقدر ترفع PDF أو Word أو صورة، أو تكتب الأسئلة بنفسك.",
                 },
               ].map(({ q, a }) => (
-                <div key={q} className="py-5 first:pt-0 last:pb-0" style={{ borderColor: LINE }}>
+                <div key={q} className="py-5 first:pt-0 last:pb-0" style={{ borderColor: DEEP_LINE }}>
                   <h3 className="text-[0.95rem] font-bold">{q}</h3>
-                  <p className="mt-2 text-sm leading-7" style={{ color: MUTED }}>
+                  <p className="mt-2 text-sm leading-7" style={{ color: DEEP_MUTED }}>
                     {a}
                   </p>
                 </div>
@@ -316,7 +342,7 @@ function Landing() {
         </section>
 
         <section className="border-t" style={{ borderColor: LINE }}>
-          <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-5 py-10 md:flex-row md:items-center md:px-8 md:py-14">
+          <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-6 px-5 py-10 text-center md:flex-row md:text-start md:px-8 md:py-14">
             <div>
               <h2 className="font-display text-2xl font-bold md:text-3xl">جاهز تبدأ أول امتحان؟</h2>
               <p className="mt-3 text-sm leading-7" style={{ color: MUTED }}>
@@ -325,8 +351,8 @@ function Landing() {
             </div>
             <Link
               to="/auth"
-              className="inline-flex h-12 shrink-0 items-center gap-3 rounded-xl px-6 text-sm font-bold text-white hover:opacity-90"
-              style={{ background: PINE }}
+              className="inline-flex min-h-11 min-w-40 shrink-0 items-center justify-center gap-3 rounded-xl px-5 py-2.5 text-sm font-bold text-white"
+              style={{ background: TEAL }}
             >
               إنشاء حساب
               <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />
@@ -335,13 +361,13 @@ function Landing() {
         </section>
       </main>
 
-      <footer className="border-t" style={{ borderColor: LINE }}>
+      <footer className="border-t" style={{ borderColor: LINE, background: PANEL }}>
         <div
           className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-5 text-[0.8rem] md:px-8"
           style={{ color: MUTED }}
         >
-          <span style={{ color: PINE }}>
-            <Brand onDark={DARKLOGO} />
+          <span style={{ color: TEAL }}>
+            <Brand />
           </span>
           <div className="flex items-center gap-5">
             <Link to="/terms" className="hover:opacity-70">
