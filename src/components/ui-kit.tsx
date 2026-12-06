@@ -1,19 +1,29 @@
 import type { ReactNode } from "react";
 
+/*
+ * Tones map to roles, not to colours:
+ *   primary  teal    the product acted (auto-graded, approved)
+ *   accent   bronze  the teacher decided
+ *   warning  amber   needs a look (pending, low confidence)
+ *   danger   clay    rejected, ended, errors
+ * Each pill is a hairline border on a faint tint of the same role, so the
+ * meaning survives without colour too: the text always says the state.
+ */
 const tone = {
-  neutral: "border-border text-muted-foreground",
-  primary: "border-primary/35 text-primary",
-  success: "border-success/40 text-success",
-  warning: "border-warning/50 text-warning-foreground",
-  info: "border-info/40 text-info",
-  danger: "border-destructive/40 text-destructive",
+  neutral: "border-border bg-muted/60 text-muted-foreground",
+  primary: "border-primary/30 bg-primary/8 text-primary",
+  accent: "border-accent/45 bg-accent-soft text-accent",
+  success: "border-success/35 bg-success/10 text-success",
+  warning: "border-warning/60 bg-warning/12 text-warning-foreground",
+  info: "border-info/35 bg-info/10 text-info",
+  danger: "border-destructive/35 bg-destructive/8 text-destructive",
 } as const;
 export type Tone = keyof typeof tone;
 
 export function Pill({ children, t = "neutral" }: { children: ReactNode; t?: Tone | undefined }) {
   return (
     <span
-      className={`inline-flex items-center rounded-sm border px-1.5 py-0.5 text-[0.7rem] font-medium ${tone[t]}`}
+      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[0.7rem] font-semibold ${tone[t]}`}
     >
       {children}
     </span>
@@ -27,7 +37,8 @@ export const statusTone: Record<string, Tone> = {
   archived: "neutral",
   submitted: "info",
   awaiting_review: "warning",
-  approved: "primary",
+  // Approval is the teacher's decision: bronze, not the product's teal.
+  approved: "accent",
   released: "success",
   not_graded: "neutral",
   auto_graded: "primary",
@@ -53,9 +64,11 @@ export function PageHeader({
   return (
     <div className="mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
       <div className="min-w-0">
-        <h1 className="text-xl font-bold leading-tight sm:text-2xl md:text-3xl">{title}</h1>
+        <h1 className="text-xl font-bold leading-tight text-foreground sm:text-2xl md:text-3xl">
+          {title}
+        </h1>
         {subtitle && (
-          <div className="mt-1 text-sm text-muted-foreground break-words">{subtitle}</div>
+          <div className="mt-1.5 text-sm text-muted-foreground break-words">{subtitle}</div>
         )}
       </div>
       {actions && <div className="flex w-full flex-wrap gap-2 sm:w-auto">{actions}</div>}
@@ -64,12 +77,18 @@ export function PageHeader({
 }
 
 export function Panel({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-lg border bg-card p-4 sm:p-5 ${className}`}>{children}</div>;
+  return (
+    <div
+      className={`rounded-xl border bg-card p-4 shadow-[var(--shadow-soft)] sm:p-5 ${className}`}
+    >
+      {children}
+    </div>
+  );
 }
 
 export function Empty({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground sm:p-8">
+    <div className="rounded-xl border border-dashed bg-card/60 p-6 text-center text-sm text-muted-foreground sm:p-8">
       {children}
     </div>
   );
