@@ -20,6 +20,11 @@
  *  - If the server reports AI_NOT_CONFIGURED (or the status probe says the
  *    provider is not configured), the button becomes disabled with a clear
  *    "AI not configured" note instead of failing silently.
+ *  - Mockup 2 (2026-12-06): a blank student answer shows a grey "Blank
+ *    answer" pill next to the disabled Suggest button, a low-confidence
+ *    suggestion shows a bronze-outlined pill, and an empty AI feedback on
+ *    a NON-blank answer shows "No additional feedback" instead of the
+ *    blank-answer message it used to borrow.
  *
  * Parent wiring (see NOTES.md): render with key={answerId} so switching
  * submissions never leaks one answer's suggestion into another's card.
@@ -32,8 +37,9 @@
  * suggestion (the server overwrites answers.ai_suggestion).
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@/lib/i18n";
+import { usePilotText } from "@/lib/i18n-pilot";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -99,6 +105,27 @@ function formatScore(value: number): string {
   return Number.isInteger(value) ? String(value) : String(Math.round(value * 100) / 100);
 }
 
+/**
+ * Local status pill (Mockup 2). Outline only, no fill: the meaning is in
+ * the text, the colour only reinforces it.
+ * - "blank": neutral grey, a fact about the student's answer.
+ * - "low": bronze outline (the sidebar-primary token, the one real bronze
+ *   mark in the system), a cue for the teacher to look closer.
+ */
+function StatusPill({ tone, children }: { tone: "blank" | "low"; children: ReactNode }) {
+  const toneClass =
+    tone === "low"
+      ? "border-sidebar-primary text-foreground"
+      : "border-border text-muted-foreground";
+  return (
+    <span
+      className={`inline-flex items-center rounded-sm border px-1.5 py-0.5 text-[0.7rem] font-medium ${toneClass}`}
+    >
+      {children}
+    </span>
+  );
+}
+
 export function AiGradeSuggestion({
   answerId,
   questionPrompt,
@@ -113,6 +140,7 @@ export function AiGradeSuggestion({
   onAccept,
 }: AiGradeSuggestionProps) {
   const { t } = useI18n();
+  const p = usePilotText();
   // A persisted suggestion renders on mount exactly like a fresh one;
   // without one the card starts idle. The parent keys by answerId, so a
   // different answer never inherits this state.
@@ -251,12 +279,19 @@ export function AiGradeSuggestion({
     }
     return (
       <div className="space-y-2 rounded-md border p-3">
-        <p className="text-sm font-medium">
-          {t("aiSuggestion")} · {t("aiGradeSuggestedScore")}: {formatScore(s.suggestedScore)} /{" "}
-          {formatScore(maxMarks)} · {t(confidenceKey)}
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-sm font-medium">
+            {t("aiSuggestion")} · {t("aiGradeSuggestedScore")}: {formatScore(s.suggestedScore)} /{" "}
+            {formatScore(maxMarks)} · {t(confidenceKey)}
+          </p>
+          {blank ? (
+            <StatusPill tone="blank">{p("aiGradeBlankBadge")}</StatusPill>
+          ) : s.confidence === "low" ? (
+            <StatusPill tone="low">{p("aiGradeLowConfidenceBadge")}</StatusPill>
+          ) : null}
+        </div>
         <p className="text-sm text-muted-foreground" dir="auto">
-          {s.feedback || t("aiGradeEmptyAnswer")}
+          {s.feedback || (blank ? t("aiGradeEmptyAnswer") : p("aiGradeNoFeedback"))}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" onClick={() => handleAccept(s)}>
@@ -297,14 +332,17 @@ export function AiGradeSuggestion({
 
   return (
     <div className="space-y-2">
-      <Button
-        variant="outline"
-        disabled={phase.kind === "loading" || blank}
-        title={blank ? t("aiGradeEmptyAnswer") : undefined}
-        onClick={handleSuggest}
-      >
-        {phase.kind === "loading" ? t("aiWorking") : t("aiSuggest")}
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant="outline"
+          disabled={phase.kind === "loading" || blank}
+          title={blank ? t("aiGradeEmptyAnswer") : undefined}
+          onClick={handleSuggest}
+        >
+          {phase.kind === "loading" ? t("aiWorking") : t("aiSuggest")}
+        </Button>
+        {blank && <StatusPill tone="blank">{p("aiGradeBlankBadge")}</StatusPill>}
+      </div>
       {phase.kind === "error" && <p className="text-xs text-destructive">{phase.message}</p>}
     </div>
   );

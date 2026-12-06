@@ -26,7 +26,9 @@ import {
 } from "lucide-react";
 import { getMeD1, signOutD1 } from "@/server/d1-auth-fns";
 import { Brand, LangToggle } from "@/components/Brand";
+import { PILOT_SOON_PATHS, SoonItem } from "@/components/pilot-soon";
 import { useI18n } from "@/lib/i18n";
+import { usePilotText } from "@/lib/i18n-pilot";
 import { useMe } from "@/lib/session";
 
 export const Route = createFileRoute("/_authenticated")({
@@ -45,6 +47,7 @@ export const Route = createFileRoute("/_authenticated")({
 
 function AppShell() {
   const { t } = useI18n();
+  const p = usePilotText();
   const { data: me, isPending, isError, isFetching, refetch } = useMe();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -179,17 +182,27 @@ function AppShell() {
             </button>
           ) : null}
           {moreOpen
-            ? secondary.map((item) => (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  className="flex min-h-10 items-center gap-3 rounded-sm px-3 py-2 ps-9 text-sm text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground"
-                  activeProps={{ className: "bg-sidebar-accent text-sidebar-primary" }}
-                >
-                  <item.icon className="size-4 shrink-0" aria-hidden />
-                  <span>{item.label}</span>
-                </Link>
-              ))
+            ? secondary.map((item) =>
+                PILOT_SOON_PATHS.has(item.to) ? (
+                  <SoonItem
+                    key={item.to}
+                    icon={item.icon}
+                    label={item.label}
+                    soonLabel={p("navSoon")}
+                    variant="sidebar"
+                  />
+                ) : (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    className="flex min-h-10 items-center gap-3 rounded-sm px-3 py-2 ps-9 text-sm text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+                    activeProps={{ className: "bg-sidebar-accent text-sidebar-primary" }}
+                  >
+                    <item.icon className="size-4 shrink-0" aria-hidden />
+                    <span>{item.label}</span>
+                  </Link>
+                ),
+              )
             : null}
         </nav>
 
@@ -248,17 +261,27 @@ function AppShell() {
         {moreOpen && secondary.length > 0 ? (
           <div className="fixed inset-x-3 bottom-20 z-40 md:hidden">
             <div className="nav-sheet grid grid-cols-2 gap-1">
-              {secondary.map((item) => (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  className="flex min-h-11 items-center gap-2 rounded-sm px-3 py-2 text-sm font-medium hover:bg-muted"
-                  activeProps={{ className: "bg-secondary text-primary" }}
-                >
-                  <item.icon className="size-4 shrink-0" aria-hidden />
-                  {item.label}
-                </Link>
-              ))}
+              {secondary.map((item) =>
+                PILOT_SOON_PATHS.has(item.to) ? (
+                  <SoonItem
+                    key={item.to}
+                    icon={item.icon}
+                    label={item.label}
+                    soonLabel={p("navSoon")}
+                    variant="sheet"
+                  />
+                ) : (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    className="flex min-h-11 items-center gap-2 rounded-sm px-3 py-2 text-sm font-medium hover:bg-muted"
+                    activeProps={{ className: "bg-secondary text-primary" }}
+                  >
+                    <item.icon className="size-4 shrink-0" aria-hidden />
+                    {item.label}
+                  </Link>
+                ),
+              )}
             </div>
           </div>
         ) : null}

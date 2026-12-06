@@ -546,3 +546,47 @@
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------------------------------------------------------------------------
+ * Printable exam pack (Mockup 8, 2026-12-06)
+ * The report page renders <ExamPrintSheets/> inside .exam-print-root, hidden
+ * on screen. On paper the app chrome and every report element that neither
+ * is nor contains the sheets disappear, so page one is the student sheet and
+ * the teacher-only answer key starts on a new page. The dark theme is
+ * dropped for print: white paper, black ink.
+ * ------------------------------------------------------------------------- */
+@media print {
+  html,
+  body,
+  .app-shell,
+  .app-main {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .app-sidebar,
+  .tabbar,
+  .nav-sheet {
+    display: none !important;
+  }
+  .app-main {
+    padding: 0 !important;
+  }
+  /* Print only the exam pack: hide every report element that neither is
+     nor contains the sheets. */
+  body:has(.exam-print-root)
+    .app-main
+    *:not(:has(.exam-print-root)):not(.exam-print-root):not(.exam-print-root *) {
+    display: none !important;
+  }
+  .exam-print-page {
+    color: #000;
+    padding: 0.5rem 0;
+  }
+  .exam-print-break {
+    break-before: page;
+  }
+  /* Keep a question and its options together across page breaks. */
+  .exam-print-root .break-inside-avoid {
+    break-inside: avoid;
+  }
+}

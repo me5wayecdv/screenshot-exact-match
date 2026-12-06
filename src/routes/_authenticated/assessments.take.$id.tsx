@@ -1,7 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Phone } from "lucide-react";
 import { toast } from "sonner";
 import {
   getTakeDataD1,
@@ -16,6 +16,7 @@ import {
   type TakeSubmission,
 } from "@/server/d1-take";
 import { useI18n, translateError, formatDate } from "@/lib/i18n";
+import { usePilotText } from "@/lib/i18n-pilot";
 import { useIntegrityRecorder } from "@/hooks/useIntegrityRecorder";
 import {
   loadQuestionOrder,
@@ -33,7 +34,7 @@ import {
   windowState,
 } from "@/lib/exam-attempt";
 import { useMe } from "@/lib/session";
-import { PageHeader, Panel, Pill, Empty, statusTone } from "@/components/ui-kit";
+import { PageHeader, Panel, Pill, Empty, EmptyCard, statusTone } from "@/components/ui-kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -157,6 +158,7 @@ function TakePreparing({ title, phase }: { title?: string | null; phase: "data" 
 function Take() {
   const { id } = Route.useParams();
   const { t, lang } = useI18n();
+  const p = usePilotText();
   const qc = useQueryClient();
   const { data: me, isLoading: meLoading } = useMe();
   const { data, isLoading, isFetching, error } = useTakeData(id, me?.id);
@@ -164,6 +166,12 @@ function Take() {
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [starting, setStarting] = useState(false);
+  // The server refused to start a NEW attempt because the student has no
+  // parent phone on file (TAKE_PARENT_PHONE_REQUIRED). This drives the
+  // explainer card below, so the student never lands on a misleading
+  // "not assigned" screen after a toast. Resuming an existing draft is
+  // never blocked, so this only matters on a fresh/new attempt.
+  const [phoneMissing, setPhoneMissing] = useState(false);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "queued" | "saved">("idle");
   // Phase 3: submit goes through the queue — "submitting" is the
   // enqueue, "processing" is the consumer working, "done" is the
@@ -277,6 +285,9 @@ function Take() {
   // existing in-progress row). A resume returns synchronously.
   async function startAttemptAndWait(order: string[]) {
     const submissionId = crypto.randomUUID();
+    // A retry begins here: clear any previous parent-phone block so the
+    // preparing state can show while this attempt runs.
+    setPhoneMissing(false);
     setStarting(true);
     try {
       // V3.4: random 0–10s start jitter — a synchronized class hits
@@ -310,22 +321,20 @@ function Take() {
       }
       freshDraftIds.current.add(finalId);
     } catch (err) {
-      // A missing parent phone has its own message: the exam report is
-      // sent to the parent, so the student adds the number from the
-      // dashboard and starts again. Everything else goes through the
-      // shared error map.
+      // A missing parent phone is a STATE, not a toast: the exam report
+      // is sent to the parent, so the student must add the number from
+      // the dashboard and start again. The explainer card below stays
+      // on screen until they do, instead of a toast that fades and
+      // leaves a misleading "not assigned" message behind.
       //
       // `includes` (not `===`): the error crosses the server-function
-      // boundary, so the code can arrive with a prefix. The map also
-      // resolves this code correctly (TAKE_PARENT_PHONE_REQUIRED is
-      // ordered before PARENT_PHONE_REQUIRED — see src/lib/i18n.tsx),
-      // so this branch is a belt-and-braces guard that does not depend
-      // on the map order.
-      toast.error(
-        err instanceof Error && err.message.includes("TAKE_PARENT_PHONE_REQUIRED")
-          ? t("parentPhoneRequiredForExam")
-          : translateError(err, lang),
-      );
+      // boundary, so the code can arrive with a prefix. Everything else
+      // goes through the shared error map.
+      if (err instanceof Error && err.message.includes("TAKE_PARENT_PHONE_REQUIRED")) {
+        setPhoneMissing(true);
+      } else {
+        toast.error(translateError(err, lang));
+      }
     } finally {
       // Refetch BEFORE clearing `starting`: clearing it first would
       // briefly render the history view (latest submitted attempt)
@@ -643,6 +652,45 @@ function Take() {
         )}
       </>
     );
+
+  // New attempt refused because there is no parent phone on file. Shown
+  // before the history/no-draft terminal states so a retake explains
+  // itself too, instead of the misleading "not assigned" message. The
+  // number itself is added on the dashboard (parent-contact form); this
+  // card only points there and offers a retry.
+  if (!draft && phoneMissing) {
+    return (
+      <EmptyCard
+        icon={<Phone className="size-6 text-muted-foreground" aria-hidden />}
+        title={p("parentPhoneGateTitle")}
+        body={
+          <>
+            {t("parentPhoneRequiredForExam")}
+            <span className="mt-1 block">{t("parentPhoneHint")}</span>
+          </>
+        }
+        action={
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <Link
+              to="/dashboard"
+              className="inline-flex min-h-11 items-center rounded-sm bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+            >
+              {p("parentPhoneGateGo")}
+            </Link>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setPhoneMissing(false);
+                void startNewAttempt();
+              }}
+            >
+              {p("parentPhoneGateRetry")}
+            </Button>
+          </div>
+        }
+      />
+    );
+  }
 
   // History view: latest submitted attempt, with a new-attempt button
   // while the teacher's max_attempts allows it and the window is open.

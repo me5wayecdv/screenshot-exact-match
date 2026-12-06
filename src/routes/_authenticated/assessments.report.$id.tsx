@@ -1,13 +1,19 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { getAssessmentReportD1, listReportQuestionsD1 } from "@/server/d1-report";
+import { getBuilderDataD1 } from "@/server/d1-assessments";
 import { useI18n, formatDate, translateError } from "@/lib/i18n";
+import { usePilotText } from "@/lib/i18n-pilot";
 import { useMe } from "@/lib/session";
 import { PageHeader, Panel, Pill, Empty, statusTone } from "@/components/ui-kit";
 import { AssessmentReportQuestions } from "@/components/assessment-report-questions";
 import { IntegritySummary } from "@/components/integrity-summary";
 import { WhatsAppReportSection } from "@/components/whatsapp-report-section";
+import { SoonItem, isPilotSoonFeature } from "@/components/pilot-soon";
+import { ExamPrintSheets, type StudentPrintQuestion } from "@/components/exam-print-sheets";
+import type { PrintQuestion } from "@/lib/print-exam";
 import { gradesToCsv, questionsToCsv } from "@/lib/lms-export";
 import { latestSubmittedPerStudent } from "@/lib/exam-attempt";
 
@@ -27,6 +33,17 @@ import { latestSubmittedPerStudent } from "@/lib/exam-attempt";
  * A non-owner still gets "not found" (the server throws NOT_FOUND,
  * which this page maps to null below, never to a distinguishable
  * forbidden state).
+ *
+ * PRINT PACK (Mockup 8): the Print action prints a student sheet and,
+ * after a forced page break, a teacher-only answer key. The student
+ * sheet is built from listReportQuestions (which never selects
+ * question_keys); the answer key is built from getBuilderData, which
+ * is owner-checked server-side exactly like the report itself.
+ *
+ * WHATSAPP (pilot): sending is OFF (sendWhatsAppReportD1 always
+ * returns skipped), so the send section is replaced by a "Soon" panel
+ * while isPilotSoonFeature("whatsapp-reports") is true. The original
+ * section is not mounted at all, so none of its queries run.
  */
 export const Route = createFileRoute("/_authenticated/assessments/report/$id")({
   component: AssessmentReportPage,
@@ -58,6 +75,7 @@ function formatPct(value: number | null, lang: "ar" | "en"): string {
 function AssessmentReportPage() {
   const { id } = Route.useParams();
   const { t, lang } = useI18n();
+  const p = usePilotText();
   const { data: me, isLoading: meLoading } = useMe();
 
   // Legacy `teacher` rows map to `school_teacher` in useMe; include tutors
@@ -77,6 +95,38 @@ function AssessmentReportPage() {
     queryFn: async () => {
       try {
         return await getAssessmentReportD1({ data: { assessmentId: id } });
+      } catch (e) {
+        if (e instanceof Error && e.message.includes("NOT_FOUND")) return null;
+        throw e;
+      }
+    },
+  });
+
+  // Print pack, part 1: the student sheet's questions. Same server
+  // function the CSV export already uses — it never selects
+  // question_keys, so nothing printed here can leak an answer.
+  const printQuestionsQuery = useQuery({
+    queryKey: ["assessment-report-questions-print", id],
+    enabled: !!me && isTeacher,
+    queryFn: async () => {
+      try {
+        return await listReportQuestionsD1({ data: { assessmentId: id } });
+      } catch (e) {
+        if (e instanceof Error && e.message.includes("NOT_FOUND")) return null;
+        throw e;
+      }
+    },
+  });
+
+  // Print pack, part 2: the answer key needs q.key, which the report
+  // payload deliberately never carries. getBuilderData applies the same
+  // owner rule (teacher_id = caller in SQL) before it returns any key.
+  const builderQuery = useQuery({
+    queryKey: ["assessment-builder-print", id],
+    enabled: !!me && isTeacher,
+    queryFn: async () => {
+      try {
+        return await getBuilderDataD1({ data: { assessmentId: id } });
       } catch (e) {
         if (e instanceof Error && e.message.includes("NOT_FOUND")) return null;
         throw e;
@@ -149,6 +199,11 @@ function AssessmentReportPage() {
         ) / released.length
       : null;
 
+  // The print pack needs both halves loaded, and at least one question.
+  const printStudentQuestions = printQuestionsQuery.data?.questions ?? null;
+  const printBuilder = builderQuery.data ?? null;
+  const printReady = !!printStudentQuestions && printStudentQuestions.length > 0 && !!printBuilder;
+
   function downloadCsv(filename: string, csv: string) {
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -215,12 +270,22 @@ function AssessmentReportPage() {
           </>
         }
         actions={
-          <Link
-            to="/assessments"
-            className="rounded-md border px-4 py-2 text-sm font-medium hover:bg-accent"
-          >
-            {t("back")}
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="rounded-md border px-4 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50"
+              disabled={!printReady}
+              onClick={() => window.print()}
+            >
+              {p("reportPrint")}
+            </button>
+            <Link
+              to="/assessments"
+              className="rounded-md border px-4 py-2 text-sm font-medium hover:bg-accent"
+            >
+              {t("back")}
+            </Link>
+          </div>
         }
       />
 
@@ -285,8 +350,24 @@ function AssessmentReportPage() {
               `released` is already computed above (status === "released"
               with a non-null score); the section renders nothing when
               it is empty. Owner-only: colleagues never send on
-              someone else's assessment. */}
-          {isOwner && <WhatsAppReportSection submissions={released} />}
+              someone else's assessment.
+              PILOT: while whatsapp-reports is a "soon" feature, the
+              real section is not mounted at all and a disabled panel
+              takes its place, so no send button is ever shown. */}
+          {isOwner &&
+            (isPilotSoonFeature("whatsapp-reports") ? (
+              <div className="mt-8">
+                <SoonItem
+                  icon={MessageCircle}
+                  label={p("whatsappReportsSoonTitle")}
+                  soonLabel={p("navSoon")}
+                  variant="panel"
+                  note={p("whatsappReportsSoonNote")}
+                />
+              </div>
+            ) : (
+              <WhatsAppReportSection submissions={released} />
+            ))}
 
           <div className="mt-8">
             <Panel>
@@ -310,6 +391,33 @@ function AssessmentReportPage() {
               </div>
             </Panel>
           </div>
+
+          {/* Hidden on screen, printed on paper: student sheet first,
+              then the teacher-only answer key after a page break. */}
+          {printStudentQuestions && printBuilder ? (
+            <ExamPrintSheets
+              title={assessment.title}
+              gradeLevel={printBuilder.assessment.grade_level ?? ""}
+              instructions={printBuilder.assessment.instructions ?? ""}
+              studentQuestions={printStudentQuestions.map((q) => ({
+                id: q.id,
+                position: q.position,
+                type: q.type as StudentPrintQuestion["type"],
+                prompt: q.prompt,
+                options: q.options,
+                marks: Number(q.marks),
+              }))}
+              answerQuestions={printBuilder.questions.map((q) => ({
+                id: q.id,
+                position: q.position,
+                type: q.type as PrintQuestion["type"],
+                prompt: q.prompt,
+                options: q.options,
+                marks: Number(q.marks),
+                key: q.key,
+              }))}
+            />
+          ) : null}
         </>
       )}
     </div>
