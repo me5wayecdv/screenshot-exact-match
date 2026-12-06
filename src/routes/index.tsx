@@ -330,7 +330,11 @@ function Landing() {
                   a: "تقدر ترفع PDF أو Word أو صورة، أو تكتب الأسئلة بنفسك.",
                 },
               ].map(({ q, a }) => (
-                <div key={q} className="py-5 first:pt-0 last:pb-0" style={{ borderColor: DEEP_LINE }}>
+                <div
+                  key={q}
+                  className="py-5 first:pt-0 last:pb-0"
+                  style={{ borderColor: DEEP_LINE }}
+                >
                   <h3 className="text-[0.95rem] font-bold">{q}</h3>
                   <p className="mt-2 text-sm leading-7" style={{ color: DEEP_MUTED }}>
                     {a}
