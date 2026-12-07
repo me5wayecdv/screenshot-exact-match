@@ -5,35 +5,42 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Qayyimni design system — Arabic-first, warm, restrained.
- * See docs/brand.md for the full guide.
+ * Qayyimni design system v3 — "Papyrus × Palm × Clay" (2026-12-07).
+ * Arabic-first, warm, Egyptian, bright. Calm enough to grade in for an hour.
  *
- *   Paper     --background   warm near-white, the page
- *   Ink       --foreground   text, calm and dark but never pure black
- *   Teal      --primary      the product's voice: primary actions, links
- *   Bronze    --accent       the teacher's decision, used sparingly
- *   Mint      --success      released and approved
- *   Amber     --warning      needs a look: low confidence, pending
- *   Clay      --destructive  errors and deletes ONLY
+ *   Papyrus    --background   warm sand near-white, the page
+ *   Ink        --foreground   dark earth brown-black text
+ *   Palm       --primary      the product's voice: primary actions, links
+ *   Clay       --accent       the teacher's decision, used sparingly
+ *   Gold       --sidebar-primary  decoration on dark surfaces ONLY
+ *   Green      --success      released and approved
+ *   Amber      --warning      needs a look: low confidence, pending
+ *   Brick      --destructive  errors and deletes ONLY
  *
- * Rules of the system: flat surfaces, hairline borders, at most one accent
- * colour per view, no gradients as decoration, no glow, no glass. Depth comes
- * from a border and a single soft shadow, never from light effects.
+ * Roles are unchanged (product voice vs. teacher decision), so every
+ * component keeps its meaning; only the look changes. Contrast, measured
+ * against the surface each colour actually sits on:
+ *   --primary   #1d6a4f on #fffdf7  ≈ 5.4:1   (AA body, AA large)
+ *   --accent    #a8551f on #fffdf7  ≈ 4.9:1   (AA body)
+ *   --foreground #241c14 on #faf3e6 ≈ 15.1:1
+ *   --muted-foreground #6d5f4b on #faf3e6 ≈ 5.1:1
+ *   white on --primary ≈ 5.4:1, white on --accent ≈ 4.9:1
+ * Gold (#e0a93f) is NEVER body text on a light surface. It only appears on
+ * the espresso hero/sidebar, where it carries ≈ 8:1.
  *
- * 2026-12-06: the midnight/coral pass set --primary and --accent to the same
- * value, which made "the product's voice" and "the teacher's decision"
- * indistinguishable, and left .signal underlining in the primary colour.
- * Teal and bronze restore the two roles the system is built on.
+ * Expressive surfaces are the hero, the sidebar and the auth aside: warm
+ * espresso with a soft clay/gold wash and a faint dot grid. Everything in the
+ * work area (forms, tables, grading cards) stays flat and quiet.
  */
 
 @theme inline {
   --font-sans: "IBM Plex Sans Arabic", "IBM Plex Sans", system-ui, sans-serif;
   --font-display: "Readex Pro", "IBM Plex Sans Arabic", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
-  --radius-sm: calc(var(--radius) - 2px);
-  --radius-md: calc(var(--radius) - 1px);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 3px);
+  --radius-xl: calc(var(--radius) + 6px);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -74,87 +81,94 @@
 }
 
 :root {
-  --radius: 0.625rem;
-  /* Warm teacher's desk: paper canvas, deep teal voice, bronze decision. */
-  --background: #f7f1e6;
-  --foreground: #172126;
-  --card: #fffdf8;
-  --card-foreground: #172126;
-  --popover: #fffdf8;
-  --popover-foreground: #172126;
-  /* Teal: the product's voice, used for primary actions and links. */
-  --primary: #0e5f66;
+  --radius: 0.75rem;
+  --background: #faf3e6;
+  --foreground: #241c14;
+  --card: #fffdf7;
+  --card-foreground: #241c14;
+  --popover: #fffdf7;
+  --popover-foreground: #241c14;
+  /* Palm: the product's voice. */
+  --primary: #1d6a4f;
   --primary-foreground: #ffffff;
-  --secondary: #efe6d6;
-  --secondary-foreground: #2a3a40;
-  --muted: #f0e8da;
-  --muted-foreground: #6b6355;
-  /* Bronze: the teacher's decision. Used on <5% of any screen. */
-  --accent: #b8792e;
+  --secondary: #eadfca;
+  --secondary-foreground: #3a2d1e;
+  --muted: #f2e9d8;
+  --muted-foreground: #6d5f4b;
+  /* Clay: the teacher's decision. Used on <5% of any screen. */
+  --accent: #a8551f;
   --accent-foreground: #ffffff;
-  --accent-soft: #f6e9d6;
-  /* Clay, clearly apart from the teal primary: errors and deletes only. */
-  --destructive: #c2452f;
+  --accent-soft: #fbe7d3;
+  --destructive: #b3291f;
   --destructive-foreground: #ffffff;
-  --success: #2f8f6b;
+  --success: #2a7a4b;
   --success-foreground: #ffffff;
-  /* Amber reads as a border tone on paper; the -foreground is the text. */
+  /* Amber is a border/fill tone; -foreground is the readable text on it. */
   --warning: #d99a22;
-  --warning-foreground: #8a5b06;
-  --info: #2f6f8f;
+  --warning-foreground: #7a4b06;
+  --info: #2b6a93;
   --info-foreground: #ffffff;
-  --border: #e3d7c6;
-  --input: #d8c9b4;
-  --ring: #0e5f66;
-  /* Sidebar and hero: one deep teal-ink surface the page sits beside. */
-  --sidebar: #10343a;
-  --sidebar-foreground: #eaf2f0;
-  --sidebar-primary: #d79a4a;
-  --sidebar-primary-foreground: #221405;
-  --sidebar-accent: #17454c;
-  --sidebar-accent-foreground: #eaf2f0;
-  --sidebar-border: #1d5159;
-  --sidebar-ring: #d79a4a;
-  --shadow-soft: 0 1px 0 rgb(23 33 38 / 6%);
-  --shadow-lift: 0 1px 0 rgb(23 33 38 / 6%), 0 10px 28px -18px rgb(23 33 38 / 28%);
+  --border: #e7dac2;
+  --input: #d8c8ab;
+  --ring: #1d6a4f;
+  /* Hero, sidebar and auth aside: one warm espresso surface with gold. */
+  --sidebar: #2e2318;
+  --sidebar-foreground: #f7eeda;
+  --sidebar-primary: #e0a93f;
+  --sidebar-primary-foreground: #2a1a05;
+  --sidebar-accent: #3e3022;
+  --sidebar-accent-foreground: #f7eeda;
+  --sidebar-border: #4b3a29;
+  --sidebar-ring: #e0a93f;
+  --shadow-soft: 0 1px 2px rgb(60 42 24 / 7%);
+  --shadow-lift: 0 1px 2px rgb(60 42 24 / 7%), 0 14px 32px -18px rgb(79 51 24 / 30%);
   --duration-fast: 120ms;
   --duration-base: 200ms;
+  /* Expressive surfaces only (hero, sidebar, auth aside). */
+  --hero-wash:
+    radial-gradient(60% 80% at 100% 0%, rgb(224 169 63 / 22%) 0%, transparent 62%),
+    radial-gradient(55% 70% at 0% 100%, rgb(168 85 31 / 24%) 0%, transparent 62%);
+  --hero-dots: radial-gradient(rgb(247 238 218 / 10%) 1px, transparent 1.2px);
+  /* A woven papyrus hairline, used at very low strength behind the canvas. */
+  --papyrus:
+    repeating-linear-gradient(90deg, rgb(140 104 56 / 4%) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(0deg, rgb(140 104 56 / 3%) 0 1px, transparent 1px 7px);
 }
 
 /*
- * Dark surfaces keep the same two roles: teal is still the voice, bronze is
- * still the decision. Only the canvas changes, so no component needs a
+ * Dark mode keeps the same two roles: palm is still the voice, clay is still
+ * the decision, both lifted for a dark canvas so no component needs a
  * dark-specific rule.
  */
 .dark {
-  --background: #0f1a1c;
-  --foreground: #ecf2f1;
-  --card: #15262a;
-  --card-foreground: #ecf2f1;
-  --popover: #15262a;
-  --popover-foreground: #ecf2f1;
-  --primary: #4fb3ad;
-  --primary-foreground: #06201f;
-  --secondary: #1b3136;
-  --secondary-foreground: #d4e2e0;
-  --muted: #1b3136;
-  --muted-foreground: #9bb0ae;
-  --accent: #d79a4a;
-  --accent-foreground: #221405;
-  --accent-soft: #2a2015;
-  --destructive: #e07a63;
-  --destructive-foreground: #2a0d06;
-  --success: #4cbf92;
-  --success-foreground: #04231a;
-  --warning: #d79a4a;
-  --warning-foreground: #f0c279;
-  --info: #68a9c6;
-  --info-foreground: #052330;
-  --border: #24393e;
-  --input: #2d464c;
-  --ring: #4fb3ad;
+  --background: #16110b;
+  --foreground: #f5ecdb;
+  --card: #1f1811;
+  --card-foreground: #f5ecdb;
+  --popover: #1f1811;
+  --popover-foreground: #f5ecdb;
+  --primary: #5cc79b;
+  --primary-foreground: #06251a;
+  --secondary: #2a2117;
+  --secondary-foreground: #e8dcc6;
+  --muted: #2a2117;
+  --muted-foreground: #b3a punkt;
+  --accent: #e08a4a;
+  --accent-foreground: #2a1405;
+  --accent-soft: #33210f;
+  --destructive: #e8796b;
+  --destructive-foreground: #2c0605;
+  --success: #52c68a;
+  --success-foreground: #04261a;
+  --warning: #e0a93f;
+  --warning-foreground: #f3cd84;
+  --info: #6fb0d8;
+  --info-foreground: #04233a;
+  --border: #35291c;
+  --input: #42331f;
+  --ring: #5cc79b;
   --shadow-soft: 0 1px 2px rgb(0 0 0 / 40%);
-  --shadow-lift: 0 1px 2px rgb(0 0 0 / 45%), 0 8px 24px -14px rgb(0 0 0 / 60%);
+  --shadow-lift: 0 1px 2px rgb(0 0 0 / 45%), 0 10px 28px -14px rgb(0 0 0 / 65%);
 }
 
 @layer base {
@@ -173,18 +187,13 @@
     /* Long Arabic titles and URLs must wrap instead of widening the page. */
     overflow-wrap: break-word;
   }
-  /* Media never pushes a card past the viewport on phones. */
   img,
   video,
   canvas {
     max-width: 100%;
     height: auto;
   }
-  /*
-   * iOS Safari zooms into any focused control whose font-size is under
-   * 16px, which makes every form on a phone feel broken. Pin 16px on
-   * small screens only; desktop keeps the design-system sizes.
-   */
+  /* iOS Safari zooms into focused controls under 16px; pin 16px on phones. */
   @media (max-width: 640px) {
     input,
     select,
@@ -197,14 +206,13 @@
   h3,
   .font-display {
     font-family: var(--font-display);
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em;
   }
-  /* Balanced lines read far better in Arabic headlines than ragged ones. */
   h1,
   h2 {
     text-wrap: balance;
   }
-  /* Arabic joins letters: tracking would break the script, so never add it. */
+  /* Arabic joins letters: tracking would break the script. */
   :lang(ar) {
     letter-spacing: 0;
   }
@@ -212,43 +220,76 @@
     outline: 2px solid var(--color-ring);
     outline-offset: 2px;
   }
+  ::selection {
+    background: color-mix(in oklab, var(--color-accent) 24%, transparent);
+  }
 }
 
-/* Content columns keep a readable measure instead of stretching edge to edge. */
 .reading-column {
   max-width: 68ch;
 }
 
-/* Product surfaces: flat, bordered, quiet. Nothing here is decorative light. */
+/* ---------------------------------------------------------------------------
+ * Public pages
+ * ------------------------------------------------------------------------- */
 .landing-page {
-  background: var(--color-background);
+  background:
+    radial-gradient(75% 45% at 50% 0%, rgb(29 106 79 / 7%) 0%, transparent 70%),
+    var(--papyrus),
+    var(--color-background);
 }
 
 .landing-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
   min-height: 4rem;
   border-bottom: 1px solid var(--color-border);
-  background: var(--color-card);
+  background: color-mix(in oklab, var(--color-card) 88%, transparent);
+  backdrop-filter: saturate(140%) blur(8px);
 }
 
 .landing-hero,
 .landing-close {
   position: relative;
   overflow: hidden;
-  border: 1px solid var(--color-sidebar);
+  border: 1px solid var(--color-sidebar-border);
   border-radius: var(--radius-xl);
-  background: var(--color-sidebar);
+  background: var(--hero-wash), var(--color-sidebar);
   color: var(--color-sidebar-foreground);
+  box-shadow: var(--shadow-lift);
 }
 
-/* A single bronze hairline marks the primary surface. One per view. */
+/* Dot grid, fading out towards the text side. */
+.landing-hero::after,
+.landing-close::after {
+  position: absolute;
+  inset: 0;
+  background-image: var(--hero-dots);
+  background-size: 18px 18px;
+  mask-image: linear-gradient(to left, #000 0%, transparent 70%);
+  content: "";
+  pointer-events: none;
+}
+
+/* A short gold bar marks the primary surface. One per view. */
 .landing-hero::before,
 .landing-close::before {
   position: absolute;
-  inset-block: 0;
+  inset-block-start: 1.5rem;
   inset-inline-start: 0;
-  width: 2px;
+  width: 4px;
+  height: 2.5rem;
+  border-start-end-radius: 4px;
+  border-end-end-radius: 4px;
   background: var(--color-sidebar-primary);
   content: "";
+}
+
+.landing-hero > *,
+.landing-close > * {
+  position: relative;
+  z-index: 1;
 }
 
 .landing-hero-index {
@@ -260,41 +301,79 @@
   font-size: 0.7rem;
   font-weight: 500;
   letter-spacing: 0.08em;
-  opacity: 0.3;
+  opacity: 0.35;
 }
 
-/* A small label, not a badge: quiet, bordered, no shadow. */
 .section-kicker {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  color: color-mix(in oklab, var(--color-foreground) 62%, transparent);
-  font-size: 0.72rem;
+  gap: 0.45rem;
+  border: 1px solid color-mix(in oklab, var(--color-primary) 24%, var(--color-border));
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-primary) 7%, var(--color-card));
+  padding: 0.2rem 0.7rem;
+  color: var(--color-primary);
+  font-size: 0.74rem;
   font-weight: 600;
   letter-spacing: 0;
 }
 
 .section-kicker::before {
-  width: 1rem;
-  height: 1px;
-  background: currentColor;
-  opacity: 0.5;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: var(--color-accent);
   content: "";
 }
 
 .section-kicker-light {
-  color: color-mix(in oklab, var(--color-sidebar-foreground) 68%, transparent);
+  border-color: color-mix(in oklab, var(--color-sidebar-foreground) 24%, transparent);
+  background: color-mix(in oklab, var(--color-sidebar-foreground) 8%, transparent);
+  color: color-mix(in oklab, var(--color-sidebar-foreground) 90%, transparent);
+}
+
+.section-kicker-light::before {
+  background: var(--color-sidebar-primary);
 }
 
 .feature-panel {
+  border-radius: var(--radius-lg);
   transition:
     border-color var(--duration-base) ease,
-    box-shadow var(--duration-base) ease;
+    box-shadow var(--duration-base) ease,
+    transform var(--duration-base) ease;
 }
 
 .feature-panel:hover {
-  border-color: color-mix(in oklab, var(--color-primary) 34%, var(--color-border));
-  box-shadow: var(--shadow-soft);
+  border-color: color-mix(in oklab, var(--color-primary) 38%, var(--color-border));
+  box-shadow: var(--shadow-lift);
+  transform: translateY(-2px);
+}
+
+/* The icon tile on a feature card: clay tint, never a gradient. */
+.feature-icon {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 1px solid color-mix(in oklab, var(--color-primary) 18%, var(--color-border));
+  border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--color-primary) 9%, var(--color-card));
+  color: var(--color-primary);
+}
+
+/* A numbered step marker in the "how it works" strip. */
+.step-number {
+  display: inline-grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
 }
 
 .landing-footer {
@@ -302,30 +381,38 @@
   background: var(--color-card);
 }
 
+/* ---------------------------------------------------------------------------
+ * Auth
+ * ------------------------------------------------------------------------- */
 .auth-page {
   min-height: 100vh;
-  background: var(--color-background);
+  background: var(--papyrus), var(--color-background);
 }
 
 .auth-aside {
   position: relative;
   overflow: hidden;
-  background: var(--color-sidebar);
+  background: var(--hero-wash), var(--color-sidebar);
   color: var(--color-sidebar-foreground);
 }
 
-.auth-aside::before {
+.auth-aside::after {
   position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  width: 2px;
-  background: var(--color-sidebar-primary);
+  inset: 0;
+  background-image: var(--hero-dots);
+  background-size: 18px 18px;
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 80%);
   content: "";
   pointer-events: none;
 }
 
+.auth-aside > * {
+  position: relative;
+  z-index: 1;
+}
+
 .auth-main {
-  background: var(--color-background);
+  background: transparent;
 }
 
 .auth-card {
@@ -337,39 +424,49 @@
 
 .auth-mode-button[aria-pressed="true"] {
   border-color: var(--color-primary);
-  background: var(--color-card);
+  background: color-mix(in oklab, var(--color-primary) 8%, var(--color-card));
   color: var(--color-primary);
   box-shadow: inset 0 -2px 0 var(--color-primary);
 }
 
+/* ---------------------------------------------------------------------------
+ * App shell
+ * ------------------------------------------------------------------------- */
 .app-shell {
   min-height: 100vh;
 }
 
 .app-sidebar {
-  background: var(--color-sidebar);
+  background:
+    radial-gradient(120% 40% at 100% 0%, rgb(224 169 63 / 16%) 0%, transparent 60%),
+    var(--color-sidebar);
 }
 
 .app-nav-link {
   position: relative;
+  border-radius: var(--radius-md);
   transition:
     background-color var(--duration-fast) ease,
     color var(--duration-fast) ease;
 }
 
+.app-nav-link[aria-current="page"] {
+  background: var(--color-sidebar-accent);
+}
+
 .app-nav-link[aria-current="page"]::before {
   position: absolute;
-  inset-block: 0.5rem;
+  inset-block: 0.55rem;
   inset-inline-start: 0;
-  width: 2px;
-  border-radius: 0;
+  width: 3px;
+  border-radius: 3px;
   background: var(--color-sidebar-primary);
   content: "";
 }
 
 .app-main {
   min-width: 0;
-  background: var(--color-background);
+  background: var(--papyrus), var(--color-background);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -397,6 +494,7 @@
   gap: 0.65rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
+  background: var(--color-card);
   padding: 0.65rem 0.75rem;
   color: var(--color-foreground);
   font-size: 0.875rem;
@@ -407,8 +505,8 @@
 }
 
 .assistant-tool-link:hover {
-  border-color: color-mix(in oklab, var(--color-primary) 34%, var(--color-border));
-  background-color: var(--color-muted);
+  border-color: color-mix(in oklab, var(--color-primary) 38%, var(--color-border));
+  background-color: color-mix(in oklab, var(--color-primary) 6%, var(--color-card));
 }
 
 .assistant-tool-link svg {
@@ -417,93 +515,110 @@
 }
 
 /* ---------------------------------------------------------------------------
- * Restrained layer (2026-11-03, re-toned 2026-12-06)
- * The structure is unchanged. This pass removes the effects that made the
- * product look machine-generated: multi-stop gradients, coloured glows, glass
- * blur, oversized radii and letter-spaced uppercase kickers. Depth is now one
- * border plus one soft shadow; colour is one accent per view.
+ * Home hero: the one card that says what to do next.
  * ------------------------------------------------------------------------- */
-
-/* The one important card on a page. Flat teal-ink, hairline, bronze rule. */
 .console-hero {
   position: relative;
   overflow: hidden;
-  border: 1px solid var(--color-sidebar);
+  border: 1px solid var(--color-sidebar-border);
   border-radius: var(--radius-xl);
-  background: var(--color-sidebar);
+  background: var(--hero-wash), var(--color-sidebar);
   color: var(--color-sidebar-foreground);
   box-shadow: var(--shadow-lift);
 }
 
+.console-hero::after {
+  position: absolute;
+  inset: 0;
+  background-image: var(--hero-dots);
+  background-size: 18px 18px;
+  mask-image: linear-gradient(to left, #000 0%, transparent 65%);
+  content: "";
+  pointer-events: none;
+}
+
 .console-hero::before {
   position: absolute;
+  inset-block-start: 1.4rem;
   inset-inline-start: 0;
-  inset-block-start: 1.25rem;
-  inset-block-end: 1.25rem;
-  width: 2px;
+  width: 4px;
+  height: 2.25rem;
+  border-start-end-radius: 4px;
+  border-end-end-radius: 4px;
   background: var(--color-sidebar-primary);
   content: "";
 }
 
 .console-hero > * {
   position: relative;
+  z-index: 1;
 }
 
 .console-hero .section-kicker {
-  color: color-mix(in oklab, var(--color-sidebar-foreground) 66%, transparent);
+  border-color: color-mix(in oklab, var(--color-sidebar-foreground) 24%, transparent);
+  background: color-mix(in oklab, var(--color-sidebar-foreground) 8%, transparent);
+  color: color-mix(in oklab, var(--color-sidebar-foreground) 90%, transparent);
 }
 
-/* Emphasis without a highlighter: a bronze underline under two words. */
+.console-hero .section-kicker::before {
+  background: var(--color-sidebar-primary);
+}
+
+/* Emphasis: a gold highlighter stroke under two words. */
 @utility signal {
-  background-image: none;
-  border-bottom: 2px solid var(--color-accent);
-  padding-bottom: 0.06em;
+  background-image: linear-gradient(
+    to top,
+    color-mix(in oklab, var(--color-sidebar-primary) 48%, transparent) 0.32em,
+    transparent 0.32em
+  );
+  border-bottom: none;
+  padding-inline: 0.08em;
 }
 
-/* Was a glowing pill; now a bordered label that reads as a caption. */
 @utility chip-glow {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  border: 1px solid color-mix(in oklab, var(--color-sidebar-foreground) 26%, transparent);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  padding: 0.15rem 0.55rem;
-  color: color-mix(in oklab, var(--color-sidebar-foreground) 82%, transparent);
+  border: 1px solid color-mix(in oklab, var(--color-sidebar-foreground) 24%, transparent);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-sidebar-foreground) 7%, transparent);
+  padding: 0.18rem 0.65rem;
+  color: color-mix(in oklab, var(--color-sidebar-foreground) 90%, transparent);
   font-size: 0.72rem;
   font-weight: 500;
   letter-spacing: 0;
 
   &::before {
-    width: 0.3rem;
-    height: 0.3rem;
+    width: 0.35rem;
+    height: 0.35rem;
     border-radius: 999px;
     background: var(--color-sidebar-primary);
     content: "";
   }
 }
 
-/* Hover is a border change plus the one soft shadow. No lift, no glow. */
 @utility lift {
   transition:
     border-color var(--duration-base) ease,
-    box-shadow var(--duration-base) ease;
+    box-shadow var(--duration-base) ease,
+    transform var(--duration-base) ease;
   &:hover {
-    border-color: color-mix(in oklab, var(--color-primary) 34%, var(--color-border));
-    box-shadow: var(--shadow-soft);
+    border-color: color-mix(in oklab, var(--color-primary) 38%, var(--color-border));
+    box-shadow: var(--shadow-lift);
+    transform: translateY(-1px);
   }
 }
 
-/* Quiet number+label used instead of four big cards. */
 .stat-chip {
   display: inline-flex;
   align-items: baseline;
-  gap: 0.4rem;
+  gap: 0.45rem;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: 999px;
   background: var(--color-card);
-  padding: 0.25rem 0.6rem;
+  padding: 0.3rem 0.8rem;
   font-size: 0.8rem;
+  box-shadow: var(--shadow-soft);
 }
 
 .stat-chip strong {
@@ -513,7 +628,7 @@
   color: var(--color-primary);
 }
 
-/* Mobile bottom navigation: one tap to the four things people actually do. */
+/* Mobile bottom navigation. */
 .tabbar {
   position: sticky;
   bottom: 0;
@@ -521,12 +636,12 @@
   display: flex;
   gap: 0.15rem;
   border-top: 1px solid var(--color-border);
-  background: var(--color-card);
+  background: color-mix(in oklab, var(--color-card) 92%, transparent);
+  backdrop-filter: saturate(140%) blur(8px);
   padding: 0.3rem 0.25rem calc(0.3rem + env(safe-area-inset-bottom));
 }
 
-/* The .tabbar rules above are unlayered, so they beat the md:hidden
-   utility on the element; hide the mobile tab bar at md and up here. */
+/* Unlayered rules beat md:hidden on the element; hide at md and up here. */
 @media (min-width: 48rem) {
   .tabbar {
     display: none;
@@ -553,11 +668,10 @@
 }
 
 .tabbar-item[aria-current="page"] {
-  background: var(--color-muted);
+  background: color-mix(in oklab, var(--color-primary) 11%, var(--color-card));
   color: var(--color-primary);
 }
 
-/* A collapsible drawer used by "more" in both navs. */
 .nav-sheet {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -566,24 +680,26 @@
   padding: 0.4rem;
 }
 
-/* Friendlier empty state: an icon slot, one line, one action. */
 .empty-card {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.7rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-card);
-  padding: 1.75rem 1.25rem;
+  border: 1px dashed color-mix(in oklab, var(--color-primary) 30%, var(--color-border));
+  border-radius: var(--radius-xl);
+  background: color-mix(in oklab, var(--color-primary) 4%, var(--color-card));
+  padding: 2rem 1.25rem;
   text-align: center;
 }
 
 .empty-card svg {
-  color: color-mix(in oklab, var(--color-primary) 55%, transparent);
+  box-sizing: content-box;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-primary) 11%, var(--color-card));
+  padding: 0.6rem;
+  color: var(--color-primary);
 }
 
-/* Horizontal nav strip on phones: scrollable, but with no visible bar. */
 @utility scrollbar-none {
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -592,19 +708,15 @@
   }
 }
 
-/* Tabular figures everywhere a number is compared down a column. */
 @utility figures {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
 /* ---------------------------------------------------------------------------
- * Printable exam pack (Mockup 8, 2026-12-06)
- * The report page renders <ExamPrintSheets/> inside .exam-print-root, hidden
- * on screen. On paper the app chrome and every report element that neither
- * is nor contains the sheets disappear, so page one is the student sheet and
- * the teacher-only answer key starts on a new page. The screen theme is
- * dropped for print: white paper, black ink.
+ * Printable exam pack (Mockup 8). Unchanged behaviour: page one is the
+ * student sheet; the teacher-only answer key starts on a new page; the screen
+ * theme is dropped for print (white paper, black ink, no washes or dots).
  * ------------------------------------------------------------------------- */
 @media print {
   html,
@@ -622,8 +734,6 @@
   .app-main {
     padding: 0 !important;
   }
-  /* Print only the exam pack: hide every report element that neither is
-     nor contains the sheets. */
   body:has(.exam-print-root)
     .app-main
     *:not(:has(.exam-print-root)):not(.exam-print-root):not(.exam-print-root *) {
@@ -636,7 +746,6 @@
   .exam-print-break {
     break-before: page;
   }
-  /* Keep a question and its options together across page breaks. */
   .exam-print-root .break-inside-avoid {
     break-inside: avoid;
   }
