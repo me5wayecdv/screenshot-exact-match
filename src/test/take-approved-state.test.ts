@@ -213,6 +213,11 @@ function makeFakeDb(state: FakeState): D1Database {
     if (s.startsWith("SELECT group_id FROM group_exams")) {
       return [{ group_id: "g-1" }];
     }
+    if (s.startsWith("SELECT DISTINCT gm.student_id")) {
+      // Shared audience filter: this student is an approved member of the
+      // group linked to the assessment.
+      return [{ student_id: STUDENT }];
+    }
     if (s.startsWith("SELECT student_id FROM group_members")) {
       return [{ student_id: STUDENT }];
     }

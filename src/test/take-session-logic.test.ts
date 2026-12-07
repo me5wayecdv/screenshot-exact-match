@@ -344,6 +344,22 @@ function makeFakeDb(state: FakeState): D1Database {
     if (s.startsWith("SELECT group_id FROM group_exams")) {
       return state.groupLinks.map((group_id) => ({ group_id }));
     }
+    if (s.startsWith("SELECT DISTINCT gm.student_id FROM group_members")) {
+      // Shared audience filter: approved members of any group linked
+      // to this assessment (params: [assessmentId]).
+      const linked = new Set(state.groupLinks);
+      const studentIds = new Set(
+        state.members
+          .filter((m) => linked.has(m.group_id) && m.status === "approved")
+          .map((m) => m.student_id),
+      );
+      return [...studentIds].map((student_id) => ({ student_id }));
+    }
+    if (s.startsWith("SELECT 1 AS one FROM group_members")) {
+      // Gate membership check (one student, one row): this student is an
+      // approved member of a group linked to the assessment.
+      return { one: 1 };
+    }
     if (s.startsWith("SELECT student_id FROM group_members")) {
       // The loader binds the group ids as the params (IN list).
       const ids = params as string[];
