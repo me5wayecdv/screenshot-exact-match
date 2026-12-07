@@ -77,10 +77,7 @@ export async function assessmentAudienceFilter(
   db: D1Database,
   assessmentId: string,
 ): Promise<AudienceFilter> {
-  const links = await db
-    .prepare(LINKED_GROUPS_SQL)
-    .bind(assessmentId)
-    .all<{ group_id: string }>();
+  const links = await db.prepare(LINKED_GROUPS_SQL).bind(assessmentId).all<{ group_id: string }>();
   const hasGroupLinks = (links.results ?? []).length > 0;
   if (!hasGroupLinks) {
     return { hasGroupLinks: false, approvedMemberIds: new Set() };
@@ -106,10 +103,7 @@ export async function studentGroupAudience(
   assessmentId: string,
   studentId: string,
 ): Promise<StudentGroupAudience> {
-  const links = await db
-    .prepare(LINKED_GROUPS_SQL)
-    .bind(assessmentId)
-    .all<{ group_id: string }>();
+  const links = await db.prepare(LINKED_GROUPS_SQL).bind(assessmentId).all<{ group_id: string }>();
   if ((links.results ?? []).length === 0) return "ungrouped";
   const member = await db
     .prepare("SELECT 1 AS one " + MEMBER_WHERE + " AND gm.student_id = ? LIMIT 1")
