@@ -37,6 +37,7 @@ const mocks = vi.hoisted(() => ({
     subjects: [],
     students: [],
     assignedIds: [],
+    audience: { ids: [], grouped: false, groupCode: null },
     submissionCount: 0,
   },
 }));
