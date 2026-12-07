@@ -41,6 +41,7 @@
 
 import { createServerFn } from "@tanstack/react-start";
 import type { D1Database } from "@/server/d1-auth-store";
+import { AUTO_ASSIGN_SCOPE_SQL } from "@/server/d1-assessment-audience";
 import { requireCloudflareAuth } from "@/server/d1-session";
 import type { AuthSession } from "@/lib/cloudflare-auth";
 import { decideGroupMembership } from "@/server/d1-groups";
@@ -125,10 +126,7 @@ async function assignAutoAll(
   nowIso: string,
 ): Promise<void> {
   const { results } = await db
-    .prepare(
-      "SELECT id FROM assessments WHERE teacher_id = ? AND status = 'published' " +
-        "AND audience_mode = 'auto_all' AND (due_at IS NULL OR due_at > ?)",
-    )
+    .prepare("SELECT id FROM assessments WHERE teacher_id = ? AND " + AUTO_ASSIGN_SCOPE_SQL)
     .bind(teacherId, nowIso)
     .all<{ id: string }>();
   const stmts = (results ?? []).map((a) =>
