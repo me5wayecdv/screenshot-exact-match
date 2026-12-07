@@ -1,5 +1,5 @@
 /**
- * Audience scope (fail-closed) — the 2026-12 change.
+ * Audience scope (fail-closed) - the 2026-12 change.
  *
  * Before this change an assessment with no linked group admitted any
  * student who had an assignment row, which is the fail-open hole behind
