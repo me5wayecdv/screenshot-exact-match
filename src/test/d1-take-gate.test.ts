@@ -19,9 +19,12 @@ type FakeData = {
   assignments: Set<string>; // `${assessmentId}:${studentId}`
   groupLinks: Record<string, string[]>; // assessmentId -> groupIds
   approvedMembers: Set<string>; // `${groupId}:${studentId}`
+  pendingMembers?: Set<string>; // `${groupId}:${studentId}` — joined, not approved
 };
 
-function fakeDb(data: FakeData): D1Database {
+/** `seen`, when passed, collects every SQL string the gate prepares, so a
+ *  test can assert on the query itself (the approved-only filter). */
+function fakeDb(data: FakeData, seen?: string[]): D1Database {
   const stmt = (kind: string, params: unknown[]): D1Statement => {
     const first = async <T>(): Promise<T | null> => {
       if (kind === "assessment") {
@@ -33,28 +36,25 @@ function fakeDb(data: FakeData): D1Database {
           ? ({ one: 1 } as unknown as T)
           : null;
       }
+      if (kind === "student-member") {
+        // The gate's membership query binds (assessmentId, studentId) and
+        // only an APPROVED row satisfies it. A pending or rejected
+        // membership is not a row this query returns, so the fake never
+        // looks at pendingMembers here.
+        const assessmentId = params[0] as string;
+        const studentId = params[1] as string;
+        const linked = data.groupLinks[assessmentId] ?? [];
+        const isApproved = linked.some((groupId) =>
+          data.approvedMembers.has(`${groupId}:${studentId}`),
+        );
+        return isApproved ? ({ one: 1 } as unknown as T) : null;
+      }
       return null;
     };
     const all = async <T>(): Promise<{ results?: T[] }> => {
       if (kind === "links") {
         const ids = data.groupLinks[params[0] as string] ?? [];
         return { results: ids.map((group_id) => ({ group_id }) as unknown as T) };
-      }
-      if (kind === "joined-members") {
-        const assessmentId = params[0] as string;
-        const linked = new Set(data.groupLinks[assessmentId] ?? []);
-        const studentIds = new Set(
-          [...data.approvedMembers]
-            .map((key) => {
-              const split = key.indexOf(":");
-              return { groupId: key.slice(0, split), studentId: key.slice(split + 1) };
-            })
-            .filter((row) => linked.has(row.groupId))
-            .map((row) => row.studentId),
-        );
-        return {
-          results: [...studentIds].map((student_id) => ({ student_id }) as unknown as T),
-        };
       }
       return { results: [] };
     };
@@ -67,10 +67,11 @@ function fakeDb(data: FakeData): D1Database {
   };
   return {
     prepare(sql: string): D1Statement {
-      // Match the DISTINCT JOIN before the broader group_exams test:
-      // the query contains both table names.
-      const kind = sql.includes("SELECT DISTINCT gm.student_id")
-        ? "joined-members"
+      seen?.push(sql);
+      // The membership query joins group_exams too, so it is matched
+      // before the broader group_exams test.
+      const kind = sql.includes("FROM group_members gm")
+        ? "student-member"
         : sql.includes("FROM assessments")
           ? "assessment"
           : sql.includes("FROM assessment_assignments")
@@ -119,7 +120,7 @@ describe("take gate", () => {
     });
   });
 
-  it("accepts membership in any linked group from the shared joined set", async () => {
+  it("accepts membership in any linked group, not only the first one", async () => {
     const data: FakeData = {
       ...base,
       groupLinks: { ex1: ["group-1", "group-2"] },
@@ -127,6 +128,18 @@ describe("take gate", () => {
     };
     expect(await canTakeAssessment(fakeDb(data), "student-b", "ex1", NOW)).toEqual({
       allowed: true,
+    });
+  });
+
+  it("blocks a pending member even with an assignment row", async () => {
+    const data: FakeData = {
+      ...base,
+      assignments: new Set([...base.assignments, "ex1:student-d"]),
+      pendingMembers: new Set(["group-1:student-d"]),
+    };
+    expect(await canTakeAssessment(fakeDb(data), "student-d", "ex1", NOW)).toEqual({
+      allowed: false,
+      reason: "NOT_GROUP_MEMBER",
     });
   });
 
@@ -178,5 +191,17 @@ describe("take gate", () => {
       allowed: false,
       reason: "WINDOW_CLOSED",
     });
+  });
+
+  it("asks for approved members of this student only, one row", async () => {
+    const seen: string[] = [];
+    await canTakeAssessment(fakeDb(base, seen), "student-a", "ex1", NOW);
+    const membership = seen.find((sql) => sql.includes("FROM group_members gm"));
+    expect(membership).toBeDefined();
+    // Dropping the status clause would let a pending or rejected member
+    // through; dropping LIMIT 1 would put the cohort back on the hot path.
+    expect(membership).toContain("gm.status = 'approved'");
+    expect(membership).toContain("gm.student_id = ?");
+    expect(membership).toContain("LIMIT 1");
   });
 });
