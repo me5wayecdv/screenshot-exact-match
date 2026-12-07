@@ -145,6 +145,8 @@ CREATE TABLE IF NOT EXISTS assessments (
     CHECK (status IN ('draft','published','closed','archived')),
   audience_mode TEXT NOT NULL DEFAULT 'explicit'
     CHECK (audience_mode IN ('auto_all','explicit')),
+  audience_scope TEXT NOT NULL DEFAULT 'legacy_open'
+    CHECK (audience_scope IN ('legacy_open','group_closed')),
   duration_minutes INTEGER CHECK (duration_minutes IS NULL OR duration_minutes > 0),
   max_attempts INTEGER NOT NULL DEFAULT 1 CHECK (max_attempts >= 1),
   starts_at TEXT,
