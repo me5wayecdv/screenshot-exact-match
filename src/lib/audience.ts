@@ -23,6 +23,33 @@ export type AudienceMode = "auto_all" | "explicit";
 
 const setOf = (ids: Iterable<string>) => new Set(ids);
 
+/**
+ * The effective "everyone" audience for an assessment.
+ *
+ * Without group links, everyone means every approved student linked to
+ * the teacher. With group links, everyone means only approved members of
+ * at least one linked group, intersected with the teacher's approved
+ * student links.
+ *
+ * The intersection is deliberate defence in depth: group membership alone
+ * must never assign a student who is not also an approved student of the
+ * assessment owner.
+ */
+export function eligibleAudienceIds({
+  linkedIds,
+  groupMemberIds,
+  hasGroupLinks,
+}: {
+  linkedIds: string[];
+  groupMemberIds: Iterable<string>;
+  hasGroupLinks: boolean;
+}): string[] {
+  if (!hasGroupLinks) return [...new Set(linkedIds)];
+
+  const members = setOf(groupMemberIds);
+  return [...new Set(linkedIds)].filter((id) => members.has(id));
+}
+
 /** Students linked to the teacher who have no assignment row yet. */
 export function missingAssignments(linkedIds: string[], assignedIds: Iterable<string>): string[] {
   const assigned = setOf(assignedIds);

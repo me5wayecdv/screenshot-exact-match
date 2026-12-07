@@ -48,6 +48,7 @@
 
 import { createServerFn } from "@tanstack/react-start";
 import type { D1Database } from "@/server/d1-auth-store";
+import { AUTO_ASSIGN_SCOPE_SQL } from "@/server/d1-assessment-audience";
 import type { AuthSession } from "@/lib/cloudflare-auth";
 import { requireCloudflareAuth } from "@/server/d1-session";
 import { appendAuditLog } from "@/server/d1-admin";
@@ -586,10 +587,7 @@ async function assignOpenExamsToStudent(
 ): Promise<void> {
   // The teacher's open published auto_all exams (same rule as the old RPC).
   const { results: autoAll } = await db
-    .prepare(
-      "SELECT id FROM assessments WHERE teacher_id = ? AND status = 'published' " +
-        "AND audience_mode = 'auto_all' AND (due_at IS NULL OR due_at > ?)",
-    )
+    .prepare("SELECT id FROM assessments WHERE teacher_id = ? AND " + AUTO_ASSIGN_SCOPE_SQL)
     .bind(teacherId, nowIso)
     .all<{ id: string }>();
   for (const a of autoAll ?? []) {
