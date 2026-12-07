@@ -59,6 +59,9 @@ function useBuilderData(id: string) {
         subjects: data.subjects,
         students: data.students,
         assigned: new Set(data.assignedIds),
+        // Server-computed: the same list publish will use, so the panel,
+        // the counts and the publish refusal cannot disagree.
+        audience: data.audience,
         submissionCount: data.submissionCount,
       };
     },
