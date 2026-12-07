@@ -71,6 +71,9 @@ function fakeDb(s: State): D1Database {
     if (sql.includes("SELECT status, starts_at, due_at FROM assessments")) return "assessment";
     if (sql.includes("FROM assessment_assignments")) return "assignment";
     if (sql.includes("SELECT group_id FROM group_exams")) return "linksForAssessment";
+    // Match the shared DISTINCT membership JOIN before the per-group
+    // member test: the query contains both table names.
+    if (sql.includes("SELECT DISTINCT gm.student_id")) return "joinedMembers";
     if (sql.includes("FROM group_members") && sql.includes("status = 'approved'"))
       return "approvedMember";
     if (sql.includes("FROM group_exams ge JOIN assessments a")) {
@@ -116,6 +119,22 @@ function fakeDb(s: State): D1Database {
               .filter((k) => k.endsWith(`:${params[0]}`))
               .map((k) => ({ group_id: k.split(":")[0] as string })) as unknown as T[],
           };
+        case "joinedMembers": {
+          const assessmentId = params[0] as string;
+          const linked = new Set(
+            [...s.groupExams]
+              .filter((k) => k.endsWith(`:${assessmentId}`))
+              .map((k) => k.split(":")[0] as string),
+          );
+          const studentIds = new Set(
+            [...s.members.values()]
+              .filter((m) => linked.has(m.groupId) && m.status === "approved")
+              .map((m) => m.studentId),
+          );
+          return {
+            results: [...studentIds].map((student_id) => ({ student_id })) as unknown as T[],
+          };
+        }
         case "groupExamsOwner":
           return {
             results: [...s.groupExams]

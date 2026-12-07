@@ -1,9 +1,9 @@
 /**
  * Tests for the D1 take gate (src/server/d1-take-gate.ts).
  * Uses a dispatch fake for D1Database: the test declares, per table,
- * which rows exist, and the fake answers the gate's four queries.
- * This proves the gate's logic (published + window + assignment +
- * group-membership defence in depth) without a Worker binding.
+ * which rows exist, and the fake answers the gate queries. This
+ * proves the gate's logic (published + window + assignment + the
+ * shared group-membership defence in depth) without a Worker binding.
  *
  * The parent phone is NOT part of this gate — it is a requirement of a
  * NEW attempt, checked on the start path (d1-parent-phone.ts). The
@@ -33,17 +33,28 @@ function fakeDb(data: FakeData): D1Database {
           ? ({ one: 1 } as unknown as T)
           : null;
       }
-      if (kind === "member") {
-        return data.approvedMembers.has(`${params[0]}:${params[1]}`)
-          ? ({ one: 1 } as unknown as T)
-          : null;
-      }
       return null;
     };
     const all = async <T>(): Promise<{ results?: T[] }> => {
       if (kind === "links") {
         const ids = data.groupLinks[params[0] as string] ?? [];
         return { results: ids.map((group_id) => ({ group_id }) as unknown as T) };
+      }
+      if (kind === "joined-members") {
+        const assessmentId = params[0] as string;
+        const linked = new Set(data.groupLinks[assessmentId] ?? []);
+        const studentIds = new Set(
+          [...data.approvedMembers]
+            .map((key) => {
+              const split = key.indexOf(":");
+              return { groupId: key.slice(0, split), studentId: key.slice(split + 1) };
+            })
+            .filter((row) => linked.has(row.groupId))
+            .map((row) => row.studentId),
+        );
+        return {
+          results: [...studentIds].map((student_id) => ({ student_id }) as unknown as T),
+        };
       }
       return { results: [] };
     };
@@ -56,14 +67,16 @@ function fakeDb(data: FakeData): D1Database {
   };
   return {
     prepare(sql: string): D1Statement {
-      const kind = sql.includes("FROM assessments")
-        ? "assessment"
-        : sql.includes("FROM assessment_assignments")
-          ? "assignment"
-          : sql.includes("FROM group_exams")
-            ? "links"
-            : sql.includes("FROM group_members")
-              ? "member"
+      // Match the DISTINCT JOIN before the broader group_exams test:
+      // the query contains both table names.
+      const kind = sql.includes("SELECT DISTINCT gm.student_id")
+        ? "joined-members"
+        : sql.includes("FROM assessments")
+          ? "assessment"
+          : sql.includes("FROM assessment_assignments")
+            ? "assignment"
+            : sql.includes("FROM group_exams")
+              ? "links"
               : "unknown";
       let params: unknown[] = [];
       const s = stmt(kind, params);
@@ -103,6 +116,17 @@ describe("take gate", () => {
     expect(await canTakeAssessment(fakeDb(base), "student-b", "ex1", NOW)).toEqual({
       allowed: false,
       reason: "NOT_GROUP_MEMBER",
+    });
+  });
+
+  it("accepts membership in any linked group from the shared joined set", async () => {
+    const data: FakeData = {
+      ...base,
+      groupLinks: { ex1: ["group-1", "group-2"] },
+      approvedMembers: new Set(["group-1:student-a", "group-2:student-b"]),
+    };
+    expect(await canTakeAssessment(fakeDb(data), "student-b", "ex1", NOW)).toEqual({
+      allowed: true,
     });
   });
 
