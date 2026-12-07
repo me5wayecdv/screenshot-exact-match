@@ -59,6 +59,9 @@ function useBuilderData(id: string) {
         subjects: data.subjects,
         students: data.students,
         assigned: new Set(data.assignedIds),
+        // Server-computed: the same list publish will use, so the panel,
+        // the counts and the publish refusal cannot disagree.
+        audience: data.audience,
         submissionCount: data.submissionCount,
       };
     },
@@ -132,9 +135,15 @@ function Builder() {
   const total = questions.reduce((s, q) => s + Number(q.marks), 0);
   // Bound once, after the guard: hoisted function declarations below do not
   // see the narrowing of `data`, but these consts carry it.
-  const linkedStudentIds = data.students.map((st) => st.student_id);
+  // The audience publish will really use. For a grouped assessment the
+  // server returns its approved group members here, so a student who is
+  // linked to the teacher but has not joined the group yet is not counted
+  // as a recipient - the panel and the publish refusal read one list.
+  const audienceIds = data.audience.ids;
+  const audienceSet = new Set(audienceIds);
+  const notJoined = data.students.filter((st) => !audienceSet.has(st.student_id));
   const assignedIds = data.assigned;
-  const unassigned = missingAssignments(linkedStudentIds, assignedIds);
+  const unassigned = missingAssignments(audienceIds, assignedIds);
 
   /**
    * Publish is the one transition that decides who can see the exam, so it
@@ -152,14 +161,17 @@ function Builder() {
     // The audience is derived from the rows that exist, never from
     // a.audience_mode (its DB default is 'explicit', which used to be
     // mistaken for a deliberate choice).
-    const plan = planPublishAudience({ linkedIds: linkedStudentIds, assignedIds });
+    const plan = planPublishAudience({ linkedIds: audienceIds, assignedIds });
     if (s === "published" && dirtySections.size > 0) {
       toast.error(flow.dirty);
       return;
     }
     if (s === "published") {
       if (plan.blocked === "no_students") {
-        toast.error(t("publishNoStudents"));
+        // Name the students the panel is showing, so the refusal and the
+        // list cannot contradict each other.
+        const names = notJoined.map((st) => st.full_name || "—").join("، ");
+        toast.error(names ? `${t("publishNoStudents")} ${names}` : t("publishNoStudents"));
         return;
       }
       if (plan.mode === "explicit") {
@@ -167,7 +179,7 @@ function Builder() {
         toast.warning(
           t("publishPartial", {
             assigned: String(assignedIds.size),
-            total: String(linkedStudentIds.length),
+            total: String(audienceIds.length),
           }),
         );
       }
@@ -429,6 +441,17 @@ function Builder() {
                     <label htmlFor={`s-${s.student_id}`} className="text-sm">
                       {s.full_name || "—"}
                     </label>
+                    {audienceSet.has(s.student_id) ? null : (
+                      <span className="text-xs text-muted-foreground">
+                        {lang === "ar"
+                          ? `لسه ما انضمش للمجموعة — ${t("groupCodeHint")}${
+                              data.audience.groupCode ? ` (${data.audience.groupCode})` : ""
+                            }`
+                          : `Not in the group yet — ${t("groupCodeHint")}${
+                              data.audience.groupCode ? ` (${data.audience.groupCode})` : ""
+                            }`}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -437,8 +460,8 @@ function Builder() {
               <p className="mt-3 rounded-md bg-muted p-3 text-sm">
                 {data.assigned.size === 0
                   ? lang === "ar"
-                    ? `سيظهر لكل طلابك المرتبطين (${data.students.length}). حدد أسماء فقط لو عايز مجموعة محددة.`
-                    : `Available to all linked students (${data.students.length}). Select names only for a specific group.`
+                    ? `سيظهر لكل طلابك المرتبطين (${audienceIds.length}). حدد أسماء فقط لو عايز مجموعة محددة.`
+                    : `Available to all linked students (${audienceIds.length}). Select names only for a specific group.`
                   : lang === "ar"
                     ? `سيظهر للطلاب المحددين فقط (${data.assigned.size}).`
                     : `Available only to selected students (${data.assigned.size}).`}
@@ -496,13 +519,19 @@ function Builder() {
                     <Link to="/students">{lang === "ar" ? "إضافة طلاب" : "Add students"}</Link>
                   </Button>
                 )}
+                {data.students.length > 0 && audienceIds.length === 0 && (
+                  <p role="status" className="rounded-md bg-warning/25 p-3 text-sm">
+                    {t("publishNoStudents")}
+                    {data.audience.groupCode ? ` (${data.audience.groupCode})` : ""}
+                  </p>
+                )}
                 <div className="flex flex-wrap gap-3">
                   <Button variant="outline" onClick={() => setStep(1)}>
                     {flow.back}
                   </Button>
                   <Button
                     disabled={
-                      questions.length === 0 || dirtySections.size > 0 || data.students.length === 0
+                      questions.length === 0 || dirtySections.size > 0 || audienceIds.length === 0
                     }
                     onClick={() => setStatus("published")}
                   >

@@ -140,6 +140,13 @@ export type BuilderData = {
   students: RosterStudent[];
   assignedIds: string[];
   submissionCount: number;
+  /**
+   * The audience publish will actually use, computed by the same function
+   * publish calls. For a grouped assessment this is the approved group
+   * members, not the whole linked roster, so the builder panel and the
+   * publish refusal can never disagree about who can receive the exam.
+   */
+  audience: { ids: string[]; grouped: boolean; groupCode: string | null };
 };
 
 export type BankQuestion = {
@@ -453,6 +460,19 @@ export async function getBuilderData(
       .bind(assessmentId)
       .first<{ n: number }>(),
   ]);
+  const audience = await effectiveAudienceIds(db, teacherId, assessmentId);
+  let groupCode: string | null = null;
+  if (audience.hasGroupLinks) {
+    const groupRow = await db
+      .prepare(
+        "SELECT g.join_code FROM group_exams ge JOIN teacher_groups g ON g.id = ge.group_id " +
+          "WHERE ge.assessment_id = ? AND g.join_code IS NOT NULL " +
+          "ORDER BY ge.created_at DESC LIMIT 1",
+      )
+      .bind(assessmentId)
+      .first<{ join_code: string }>();
+    groupCode = groupRow?.join_code ?? null;
+  }
   return {
     assessment: {
       id: assessment.id,
@@ -477,6 +497,7 @@ export async function getBuilderData(
     students: (rosterRes.results ?? []).filter((r) => r.status === "approved"),
     assignedIds: assigned,
     submissionCount: countRow?.n ?? 0,
+    audience: { ids: audience.ids, grouped: audience.hasGroupLinks, groupCode },
   };
 }
 
