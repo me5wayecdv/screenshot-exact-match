@@ -55,6 +55,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { retryD1Overload } from "@/server/d1-retry";
 import type { D1Database, D1Statement } from "@/server/d1-auth-store";
+import { assessmentAudienceFilter } from "@/server/d1-assessment-audience";
 import { requireCloudflareAuth } from "@/server/d1-session";
 import {
   optionalNumber,
@@ -294,13 +295,9 @@ export async function effectiveAudienceIds(
 ): Promise<EffectiveAudience> {
   const linkedIds = await approvedLinkedIds(db, teacherId);
 
-  const links = await db
-    .prepare("SELECT group_id FROM group_exams WHERE assessment_id = ?")
-    .bind(assessmentId)
-    .all<{ group_id: string }>();
-  const groupIds = (links.results ?? []).map((row) => row.group_id);
+  const filter = await assessmentAudienceFilter(db, assessmentId);
 
-  if (groupIds.length === 0) {
+  if (!filter.hasGroupLinks) {
     return {
       ids: eligibleAudienceIds({
         linkedIds,
@@ -311,20 +308,10 @@ export async function effectiveAudienceIds(
     };
   }
 
-  const members = await db
-    .prepare(
-      "SELECT DISTINCT gm.student_id " +
-        "FROM group_members gm " +
-        "JOIN group_exams ge ON ge.group_id = gm.group_id " +
-        "WHERE ge.assessment_id = ? AND gm.status = 'approved'",
-    )
-    .bind(assessmentId)
-    .all<{ student_id: string }>();
-
   return {
     ids: eligibleAudienceIds({
       linkedIds,
-      groupMemberIds: (members.results ?? []).map((row) => row.student_id),
+      groupMemberIds: [...filter.approvedMemberIds],
       hasGroupLinks: true,
     }),
     hasGroupLinks: true,
@@ -423,7 +410,13 @@ export async function createAssessment(
   if (!trimmed || trimmed.length > 200) throw new Error("INVALID_TITLE");
   const id = crypto.randomUUID();
   await db
-    .prepare("INSERT INTO assessments (id, teacher_id, title) VALUES (?, ?, ?)")
+    // New assessments start on the closed audience mode: an assignment
+    // row alone never admits a student. Existing rows keep 'legacy_open'
+    // from the migration default.
+    .prepare(
+      "INSERT INTO assessments (id, teacher_id, title, audience_scope) " +
+        "VALUES (?, ?, ?, 'group_closed')",
+    )
     .bind(id, teacherId, trimmed)
     .run();
   // Activity feed: exam created (label = exam title).
