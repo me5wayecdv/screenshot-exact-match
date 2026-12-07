@@ -108,6 +108,23 @@ function fakeDb(state: State): D1Database {
         first: state.assignments.has(`${params[0]}:${params[1]}`) ? { one: 1 } : null,
       };
     }
+    // Match the shared DISTINCT membership JOIN before the broader
+    // group_exams / group_members tests: the query contains both
+    // table names.
+    if (sql.includes("SELECT DISTINCT gm.student_id")) {
+      const assessmentId = params[0] as string;
+      const linked = new Set(state.groupLinks.get(assessmentId) ?? []);
+      const studentIds = new Set(
+        [...state.members]
+          .map((key) => {
+            const split = key.indexOf(":");
+            return { groupId: key.slice(0, split), studentId: key.slice(split + 1) };
+          })
+          .filter((row) => linked.has(row.groupId))
+          .map((row) => row.studentId),
+      );
+      return { all: [...studentIds].map((student_id) => ({ student_id })) };
+    }
     if (sql.includes("FROM group_exams")) {
       const ids = state.groupLinks.get(params[0] as string) ?? [];
       return { all: ids.map((group_id) => ({ group_id })) };

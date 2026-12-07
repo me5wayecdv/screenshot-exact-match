@@ -145,6 +145,21 @@ function fakeDb(state: State): D1Database {
         const ids = state.groupLinks[params[0] as string] ?? [];
         return { results: ids.map((group_id) => ({ group_id })) as unknown as T[] };
       }
+      if (kind === "joined-members") {
+        const linked = new Set(state.groupLinks[params[0] as string] ?? []);
+        const studentIds = new Set(
+          [...state.approvedMembers]
+            .map((key) => {
+              const split = key.indexOf(":");
+              return { groupId: key.slice(0, split), studentId: key.slice(split + 1) };
+            })
+            .filter((row) => linked.has(row.groupId))
+            .map((row) => row.studentId),
+        );
+        return {
+          results: [...studentIds].map((student_id) => ({ student_id })) as unknown as T[],
+        };
+      }
       if (kind === "questions") {
         const rows = state.questions[params[0] as string] ?? [];
         return {
@@ -200,7 +215,11 @@ function fakeDb(state: State): D1Database {
     prepare(sql: string): D1Statement {
       state.seen.push(sql);
       let kind = "unknown";
-      if (sql.includes("FROM assessments") && sql.includes("WHERE id = ?")) kind = "assessment";
+      // Match the DISTINCT JOIN before the broader group_exams /
+      // group_members tests: the query contains both table names.
+      if (sql.includes("SELECT DISTINCT gm.student_id")) kind = "joined-members";
+      else if (sql.includes("FROM assessments") && sql.includes("WHERE id = ?"))
+        kind = "assessment";
       else if (sql.includes("FROM assessment_assignments")) kind = "assignment";
       else if (sql.includes("FROM group_exams")) kind = "links";
       else if (sql.includes("FROM group_members")) kind = "member";
