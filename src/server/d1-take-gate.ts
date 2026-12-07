@@ -12,7 +12,10 @@
  *    group_exams link, the student must be an APPROVED member of at
  *    least one linked group. A stale assignment row (e.g. from an
  *    earlier everyone-publish, or left behind after a group change)
- *    is NOT sufficient on its own once a group link exists.
+ *    is NOT sufficient on its own once a group link exists. When the
+ *    assessment has no group link and audience_scope is
+ *    'group_closed', the audience is empty and an assignment row is
+ *    not sufficient either (assessments created from 2026-12 on).
  *
  * Rule 4 is NOT written out here: it comes from the shared
  * src/server/d1-assessment-audience.ts, which the Durable Object's
@@ -74,12 +77,16 @@ export async function canTakeAssessment(
     .first<{ one: number }>();
   if (!assignment) return { allowed: false, reason: "NOT_ASSIGNED" };
   // Group half of the rule, from the shared audience filter. The answer
-  // is three-way on purpose: "ungrouped" means the assignment row above
-  // is the whole rule, "member" is a real approved membership, and only
-  // "not_member" denies. A boolean would let a later edit read "no group
-  // links" as "is a member" and fail open, which is how C-2 happened.
+  // is four-way on purpose: "ungrouped" means the assignment row above is
+  // the whole rule (legacy_open), "member" is a real approved membership,
+  // and "not_member" / "no_audience" deny. A boolean would let a later
+  // edit read "no group links" as "is a member" and fail open, which is
+  // how C-2 happened.
   const groupAudience = await studentGroupAudience(db, assessmentId, studentId);
-  if (groupAudience === "not_member") {
+  // "no_audience" is the fail-closed case: no linked group and
+  // audience_scope = 'group_closed', so the assignment row that got us
+  // here proves nothing. It is denied exactly like a non-member.
+  if (groupAudience === "not_member" || groupAudience === "no_audience") {
     return { allowed: false, reason: "NOT_GROUP_MEMBER" };
   }
   return { allowed: true };
