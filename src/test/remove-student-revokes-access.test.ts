@@ -108,6 +108,17 @@ function fakeDb(state: State): D1Database {
         first: state.assignments.has(`${params[0]}:${params[1]}`) ? { one: 1 } : null,
       };
     }
+    if (sql.includes("SELECT 1 AS one FROM group_members")) {
+      // Gate membership check: approved member of a linked group.
+      const assessmentId = params[0] as string;
+      const studentId = params[1] as string;
+      const linked = new Set(state.groupLinks.get(assessmentId) ?? []);
+      const approved = [...state.members].some((key) => {
+        const split = key.indexOf(":");
+        return linked.has(key.slice(0, split)) && key.slice(split + 1) === studentId;
+      });
+      return { first: approved ? { one: 1 } : null };
+    }
     // Match the shared DISTINCT membership JOIN before the broader
     // group_exams / group_members tests: the query contains both
     // table names.

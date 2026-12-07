@@ -71,6 +71,7 @@ function fakeDb(s: State): D1Database {
     if (sql.includes("SELECT status, starts_at, due_at FROM assessments")) return "assessment";
     if (sql.includes("FROM assessment_assignments")) return "assignment";
     if (sql.includes("SELECT group_id FROM group_exams")) return "linksForAssessment";
+    if (sql.includes("SELECT 1 AS one FROM group_members")) return "singleMember";
     // Match the shared DISTINCT membership JOIN before the per-group
     // member test: the query contains both table names.
     if (sql.includes("SELECT DISTINCT gm.student_id")) return "joinedMembers";
@@ -103,6 +104,19 @@ function fakeDb(s: State): D1Database {
           return (s.assignments.has(`${params[0]}:${params[1]}`)
             ? { one: 1 }
             : null) as unknown as T | null;
+        case "singleMember": {
+          const assessmentId = params[0] as string;
+          const studentId = params[1] as string;
+          const linked = new Set(
+            [...s.groupExams]
+              .filter((k) => k.endsWith(`:${assessmentId}`))
+              .map((k) => k.split(":")[0] as string),
+          );
+          const approved = [...s.members.values()].some(
+            (m) => linked.has(m.groupId) && m.studentId === studentId && m.status === "approved",
+          );
+          return (approved ? { one: 1 } : null) as unknown as T | null;
+        }
         case "approvedMember": {
           const m = s.members.get(`${params[0]}:${params[1]}`);
           return (m && m.status === "approved" ? { one: 1 } : null) as unknown as T | null;
