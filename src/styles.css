@@ -26,11 +26,15 @@
  *   --muted-foreground #6d5f4b on #faf3e6 ≈ 5.1:1
  *   white on --primary ≈ 5.4:1, white on --accent ≈ 4.9:1
  * Gold (#e0a93f) is NEVER body text on a light surface. It only appears on
- * the espresso hero/sidebar, where it carries ≈ 8:1.
+ * the espresso hero surfaces, where it carries ≈ 8:1.
  *
- * Expressive surfaces are the hero, the sidebar and the auth aside: warm
- * espresso with a soft clay/gold wash and a faint dot grid. Everything in the
- * work area (forms, tables, grading cards) stays flat and quiet.
+ * Surfaces:
+ * - Expressive (espresso + gold): the landing hero, the home "console" hero
+ *   and the auth aside. These use the --sidebar-* tokens as written below.
+ * - The app shell's sidebar and phone header are LIGHT papyrus. They keep
+ *   the same class names, but .app-sidebar re-scopes the --sidebar-* tokens
+ *   to light values so the shell never feels heavy next to the work area.
+ * - Everything in the work area (forms, tables, grading cards) is flat.
  */
 
 @theme inline {
@@ -111,7 +115,7 @@
   --border: #e7dac2;
   --input: #d8c8ab;
   --ring: #1d6a4f;
-  /* Hero, sidebar and auth aside: one warm espresso surface with gold. */
+  /* Espresso + gold: the expressive surface (heroes, auth aside, brand tile). */
   --sidebar: #2e2318;
   --sidebar-foreground: #f7eeda;
   --sidebar-primary: #e0a93f;
@@ -124,7 +128,7 @@
   --shadow-lift: 0 1px 2px rgb(60 42 24 / 7%), 0 14px 32px -18px rgb(79 51 24 / 30%);
   --duration-fast: 120ms;
   --duration-base: 200ms;
-  /* Expressive surfaces only (hero, sidebar, auth aside). */
+  /* Expressive surfaces only (heroes, auth aside). */
   --hero-wash:
     radial-gradient(60% 80% at 100% 0%, rgb(224 169 63 / 22%) 0%, transparent 62%),
     radial-gradient(55% 70% at 0% 100%, rgb(168 85 31 / 24%) 0%, transparent 62%);
@@ -350,7 +354,7 @@
   transform: translateY(-2px);
 }
 
-/* The icon tile on a feature card: clay tint, never a gradient. */
+/* The icon tile on a feature card: palm tint, never a gradient. */
 .feature-icon {
   display: grid;
   width: 2.75rem;
@@ -436,10 +440,34 @@
   min-height: 100vh;
 }
 
+/*
+ * The shell's sidebar and phone header are light papyrus. The --sidebar
+ * token itself is NOT re-scoped on purpose: the brand tile (fill-sidebar)
+ * must stay espresso on this light surface. Everything else is re-scoped so
+ * the existing text-sidebar-* / bg-sidebar-accent classes read correctly.
+ */
 .app-sidebar {
+  --sidebar-foreground: #241c14;
+  --sidebar-primary: #1d6a4f;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #efe4cf;
+  --sidebar-accent-foreground: #241c14;
+  --sidebar-border: #e7dac2;
+  --sidebar-ring: #1d6a4f;
   background:
-    radial-gradient(120% 40% at 100% 0%, rgb(224 169 63 / 16%) 0%, transparent 60%),
-    var(--color-sidebar);
+    linear-gradient(180deg, rgb(224 169 63 / 12%) 0%, transparent 28%),
+    #fffdf7;
+}
+
+.dark .app-sidebar {
+  --sidebar-foreground: #f5ecdb;
+  --sidebar-primary: #e0a93f;
+  --sidebar-primary-foreground: #2a1a05;
+  --sidebar-accent: #2a2117;
+  --sidebar-accent-foreground: #f5ecdb;
+  --sidebar-border: #35291c;
+  --sidebar-ring: #e0a93f;
+  background: #1f1811;
 }
 
 .app-nav-link {
@@ -460,7 +488,7 @@
   inset-inline-start: 0;
   width: 3px;
   border-radius: 3px;
-  background: var(--color-sidebar-primary);
+  background: var(--color-accent);
   content: "";
 }
 
