@@ -36,6 +36,7 @@ import {
   type TakeStatus,
 } from "@/server/d1-take";
 import { canTakeAssessment } from "@/server/d1-take-gate";
+import { assessmentAudienceFilter, filterEnrolled } from "@/server/d1-assessment-audience";
 import { parentPhoneState } from "@/server/d1-parent-phone";
 import { retryD1Overload } from "@/server/d1-retry";
 
@@ -238,24 +239,11 @@ export async function loadExamConfig(
     .bind(assessmentId)
     .all<{ student_id: string }>();
   const assigned = (assignments.results ?? []).map((r) => r.student_id);
-  const links = await db
-    .prepare("SELECT group_id FROM group_exams WHERE assessment_id = ?")
-    .bind(assessmentId)
-    .all<{ group_id: string }>();
-  const groupIds = (links.results ?? []).map((r) => r.group_id);
-  let enrolled = assigned;
-  if (groupIds.length > 0) {
-    const placeholders = groupIds.map(() => "?").join(", ");
-    const members = await db
-      .prepare(
-        `SELECT student_id FROM group_members WHERE group_id IN (${placeholders}) ` +
-          "AND status = 'approved'",
-      )
-      .bind(...groupIds)
-      .all<{ student_id: string }>();
-    const memberSet = new Set((members.results ?? []).map((r) => r.student_id));
-    enrolled = assigned.filter((id) => memberSet.has(id));
-  }
+  // The group half of the audience rule comes from the shared filter, so
+  // this loader and the take gate cannot disagree about who is enrolled.
+  // Same reads as before: the group-link read plus one membership join.
+  const audience = await assessmentAudienceFilter(db, assessmentId);
+  const enrolled = filterEnrolled(assigned, audience);
   return {
     config: {
       assessmentId,
