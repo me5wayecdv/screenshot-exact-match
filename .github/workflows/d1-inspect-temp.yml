@@ -29,18 +29,14 @@ jobs:
               -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
               -H "Content-Type: application/json" \
               --data "$payload" -o /tmp/out.json -w "http_status=%{http_code}\n" | tee /tmp/status.txt
-            head -c 12000 /tmp/out.json >> "$GITHUB_STEP_SUMMARY" || true
+            head -c 6000 /tmp/out.json >> "$GITHUB_STEP_SUMMARY" || true
             echo '' >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             echo "===== ${label} ====="
             cat /tmp/status.txt
-            head -c 12000 /tmp/out.json
+            head -c 6000 /tmp/out.json
             echo
           }
-          q users_newest_50 "SELECT id, email, status, provider, created_at, last_sign_in_at FROM auth_users ORDER BY created_at DESC LIMIT 50;"
-          q counts_by_status "SELECT status, COUNT(*) AS n FROM auth_users GROUP BY status ORDER BY n DESC;"
-          q user_roles_schema "SELECT sql FROM sqlite_master WHERE type='table' AND name='user_roles';"
-          q user_roles_rows "SELECT * FROM user_roles LIMIT 100;"
-          q teacher_profiles_schema "SELECT sql FROM sqlite_master WHERE type='table' AND name='teacher_profiles';"
-          q teacher_profiles_rows "SELECT * FROM teacher_profiles LIMIT 25;"
+          q admins "SELECT a.id, a.email, a.status, u.role, a.created_at, a.last_sign_in_at FROM auth_users a JOIN user_roles u ON u.user_id = a.id WHERE u.role = 'admin';"
+          q our_accounts "SELECT a.id, a.email, a.status, u.role, a.created_at, a.last_sign_in_at FROM auth_users a LEFT JOIN user_roles u ON u.user_id = a.id WHERE a.email IN ('a.business@mail.instinct.com','a.student@mail.instinct.com');"
           exit 0
