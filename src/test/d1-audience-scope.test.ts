@@ -117,7 +117,7 @@ describe("audience scope after the migration", () => {
   it("an existing ungrouped assessment keeps admitting its assigned student", async () => {
     // This is the row the migration produces: audience_scope = 'legacy_open'.
     const db = fakeDb({ scope: "legacy_open", assigned: [STUDENT] });
-    await expect(canTakeAssessment(db, ASSESSMENT, STUDENT, NOW)).resolves.toEqual({
+    await expect(canTakeAssessment(db, STUDENT, ASSESSMENT, NOW)).resolves.toEqual({
       allowed: true,
     });
   });
@@ -126,7 +126,7 @@ describe("audience scope after the migration", () => {
     // createAssessment writes 'group_closed': the assignment row that the
     // everyone-publish path just created is not enough on its own.
     const db = fakeDb({ scope: "group_closed", assigned: [STUDENT] });
-    await expect(canTakeAssessment(db, ASSESSMENT, STUDENT, NOW)).resolves.toEqual({
+    await expect(canTakeAssessment(db, STUDENT, ASSESSMENT, NOW)).resolves.toEqual({
       allowed: false,
       reason: "NOT_GROUP_MEMBER",
     });
@@ -135,7 +135,7 @@ describe("audience scope after the migration", () => {
   it("a grouped assessment admits an approved member under either scope", async () => {
     for (const scope of ["legacy_open", "group_closed"]) {
       const db = fakeDb({ scope, assigned: [STUDENT], groupLinks: ["g1"], approved: [STUDENT] });
-      await expect(canTakeAssessment(db, ASSESSMENT, STUDENT, NOW)).resolves.toEqual({
+      await expect(canTakeAssessment(db, STUDENT, ASSESSMENT, NOW)).resolves.toEqual({
         allowed: true,
       });
     }
@@ -148,7 +148,7 @@ describe("audience scope after the migration", () => {
       groupLinks: ["g1"],
       approved: [OTHER],
     });
-    await expect(canTakeAssessment(db, ASSESSMENT, STUDENT, NOW)).resolves.toEqual({
+    await expect(canTakeAssessment(db, STUDENT, ASSESSMENT, NOW)).resolves.toEqual({
       allowed: false,
       reason: "NOT_GROUP_MEMBER",
     });
