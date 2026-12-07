@@ -410,13 +410,7 @@ export async function createAssessment(
   if (!trimmed || trimmed.length > 200) throw new Error("INVALID_TITLE");
   const id = crypto.randomUUID();
   await db
-    // New assessments start on the closed audience mode: an assignment
-    // row alone never admits a student. Existing rows keep 'legacy_open'
-    // from the migration default.
-    .prepare(
-      "INSERT INTO assessments (id, teacher_id, title, audience_scope) " +
-        "VALUES (?, ?, ?, 'group_closed')",
-    )
+    .prepare("INSERT INTO assessments (id, teacher_id, title) VALUES (?, ?, ?)")
     .bind(id, teacherId, trimmed)
     .run();
   // Activity feed: exam created (label = exam title).
