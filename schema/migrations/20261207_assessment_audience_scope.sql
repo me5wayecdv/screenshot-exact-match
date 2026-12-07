@@ -1,0 +1,21 @@
+-- 20261207_assessment_audience_scope.sql (D1 / SQLite)
+--
+-- Give the assessment audience rule an explicit mode, so the ungrouped
+-- branch can be closed without locking out students on assessments that
+-- already exist.
+--
+--   legacy_open   today's behaviour: with no linked group, an assignment
+--                 row alone admits the student.
+--   group_closed  the assignment row is never enough; an approved
+--                 membership of a linked group is required, and an
+--                 assessment with no links has an empty audience.
+--
+-- DEFAULT applies to every existing row in the same statement, so every
+-- assessment that exists today keeps today's behaviour. New assessments
+-- are written as 'group_closed' by createAssessment
+-- (src/server/d1-assessments.ts).
+--
+-- SQLite has no ADD COLUMN IF NOT EXISTS: running this twice fails with
+-- "duplicate column name", which is a safe failure. Verify first with
+-- PRAGMA table_info(assessments).
+ALTER TABLE assessments ADD COLUMN audience_scope TEXT NOT NULL DEFAULT 'legacy_open' CHECK (audience_scope IN ('legacy_open','group_closed'));
