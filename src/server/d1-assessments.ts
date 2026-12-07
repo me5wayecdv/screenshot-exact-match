@@ -27,16 +27,19 @@
  * auto-assigns ALL currently approved linked students
  * (audience_mode 'auto_all'); a strict subset stays exactly that
  * subset ('explicit', never widened). Publishing is blocked when the
- * teacher has no approved linked students at all.
+ * teacher has no approved linked students at all. For a grouped
+ * assessment the audience is the effective audience below, not
+ * every linked student.
  *
- * KNOWN V1 GROUP-EXAM EDGE (preserved as-is, not fixed here): the
- * publish widening above looks only at teacher_students, NOT at
- * group_exams links. Linking a draft to a group with ZERO approved
- * members and then publishing with no selection still auto-assigns
- * every approved linked student — the group link does not restrict
- * publish. The take gate (d1-take-gate.ts) separately blocks
- * non-members at take time, so the edge is a publish-audience
- * widening, not a take-time leak.
+ * GROUP-EXAM AUDIENCE (C-2 fix): the publish widening above is
+ * scoped to the effective audience. For a grouped assessment,
+ * "everyone" means only approved members of its linked groups,
+ * intersected with the teacher's approved students, and stale
+ * outside assignment rows are deleted at publish time, at
+ * "everyone" time, and at group-link time — so deleting the last
+ * group link can never turn a leftover wide row into access.
+ * Ungrouped assessments keep the old behaviour. The take gate
+ * (d1-take-gate.ts) still blocks non-members at take time.
  *
  * DASHBOARD NOTE: the dashboard server functions live here (there is
  * no separate dashboard server file in this batch) because
@@ -52,6 +55,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { retryD1Overload } from "@/server/d1-retry";
 import type { D1Database, D1Statement } from "@/server/d1-auth-store";
+import { assessmentAudienceFilter } from "@/server/d1-assessment-audience";
 import { requireCloudflareAuth } from "@/server/d1-session";
 import {
   optionalNumber,
@@ -65,7 +69,12 @@ import {
 } from "@/server/validate";
 import { appendAuditLog } from "@/server/d1-admin";
 import { listStudentHandwrittenGrades, type StudentHwGrade } from "@/server/d1-handwritten";
-import { missingAssignments, modeFromCoverage, type AudienceMode } from "@/lib/audience";
+import {
+  eligibleAudienceIds,
+  missingAssignments,
+  modeFromCoverage,
+  type AudienceMode,
+} from "@/lib/audience";
 import type { AuthSession } from "@/lib/cloudflare-auth";
 
 export type AssessmentStatus = "draft" | "published" | "closed" | "archived";
@@ -266,6 +275,86 @@ async function assignedIdsFor(db: D1Database, assessmentId: string): Promise<str
   return (results ?? []).map((r) => r.student_id);
 }
 
+type EffectiveAudience = {
+  ids: string[];
+  hasGroupLinks: boolean;
+};
+
+/**
+ * Resolve what "everyone" means for this assessment.
+ *
+ * An ungrouped assessment reaches every approved student linked to the
+ * teacher. A grouped assessment reaches only students who are BOTH:
+ * - approved students of the teacher, and
+ * - approved members of at least one linked group.
+ */
+export async function effectiveAudienceIds(
+  db: D1Database,
+  teacherId: string,
+  assessmentId: string,
+): Promise<EffectiveAudience> {
+  const linkedIds = await approvedLinkedIds(db, teacherId);
+
+  const filter = await assessmentAudienceFilter(db, assessmentId);
+
+  if (!filter.hasGroupLinks) {
+    return {
+      ids: eligibleAudienceIds({
+        linkedIds,
+        groupMemberIds: [],
+        hasGroupLinks: false,
+      }),
+      hasGroupLinks: false,
+    };
+  }
+
+  return {
+    ids: eligibleAudienceIds({
+      linkedIds,
+      groupMemberIds: [...filter.approvedMemberIds],
+      hasGroupLinks: true,
+    }),
+    hasGroupLinks: true,
+  };
+}
+
+/**
+ * Remove assignment rows that are outside a grouped assessment's current
+ * approved membership. Ungrouped assessments keep the existing behaviour.
+ *
+ * This cleanup is required because the take gate intentionally treats an
+ * assessment with zero group links as unrestricted-by-group. Leaving an
+ * outside assignment behind could therefore turn it into access if the
+ * last group link is later removed.
+ */
+export async function removeAssignmentsOutsideAudience(
+  db: D1Database,
+  assessmentId: string,
+  audience: EffectiveAudience,
+): Promise<void> {
+  if (!audience.hasGroupLinks) return;
+
+  const allowed = new Set(audience.ids);
+  const assigned = await assignedIdsFor(db, assessmentId);
+  const outside = assigned.filter((studentId) => !allowed.has(studentId));
+
+  const statements = outside.map((studentId) =>
+    db
+      .prepare("DELETE FROM assessment_assignments WHERE assessment_id = ? AND student_id = ?")
+      .bind(assessmentId, studentId),
+  );
+
+  for (let offset = 0; offset < statements.length; offset += 50) {
+    const batch = statements.slice(offset, offset + 50);
+    if (db.batch) await retryD1Overload(() => db.batch!(batch));
+    else {
+      for (const statement of batch) {
+        await retryD1Overload(() => statement.run());
+      }
+    }
+  }
+}
+
 async function assignmentCount(db: D1Database, assessmentId: string): Promise<number> {
   const row = await db
     .prepare("SELECT COUNT(*) AS n FROM assessment_assignments WHERE assessment_id = ?")
@@ -321,7 +410,13 @@ export async function createAssessment(
   if (!trimmed || trimmed.length > 200) throw new Error("INVALID_TITLE");
   const id = crypto.randomUUID();
   await db
-    .prepare("INSERT INTO assessments (id, teacher_id, title) VALUES (?, ?, ?)")
+    // New assessments start on the closed audience mode: an assignment
+    // row alone never admits a student. Existing rows keep 'legacy_open'
+    // from the migration default.
+    .prepare(
+      "INSERT INTO assessments (id, teacher_id, title, audience_scope) " +
+        "VALUES (?, ?, ?, 'group_closed')",
+    )
     .bind(id, teacherId, trimmed)
     .run();
   // Activity feed: exam created (label = exam title).
@@ -508,15 +603,20 @@ export async function setAssessmentStatus(
       return false;
     });
     if (incomplete) throw new Error("PUBLISH_INCOMPLETE");
-    const linked = await approvedLinkedIds(db, teacherId);
-    if (linked.length === 0) throw new Error("PUBLISH_NO_STUDENTS");
+    const audience = await effectiveAudienceIds(db, teacherId, assessmentId);
+    if (audience.ids.length === 0) throw new Error("PUBLISH_NO_STUDENTS");
+
+    // A grouped exam is scoped to the union of its approved group
+    // members. Remove stale or previously widened assignments before
+    // deriving coverage, otherwise outside rows could become effective
+    // if the final group link is removed later.
+    await removeAssignmentsOutsideAudience(db, assessmentId, audience);
+
     const assigned = await assignedIdsFor(db, assessmentId);
-    mode = modeFromCoverage(linked, assigned);
+    mode = modeFromCoverage(audience.ids, assigned);
     if (mode === "auto_all") {
-      publishReach = linked.length;
-      // GROUP-EXAM EDGE (see header): this widening ignores group_exams
-      // links by design, exactly as the old RPC did.
-      const missing = missingAssignments(linked, assigned);
+      publishReach = audience.ids.length;
+      const missing = missingAssignments(audience.ids, assigned);
       const statements: D1Statement[] = missing.map((studentId) =>
         db
           .prepare(
@@ -568,9 +668,13 @@ export async function setAudienceEveryone(
   assessmentId: string,
 ): Promise<{ count: number }> {
   await ownAssessment(db, teacherId, assessmentId);
-  const linked = await approvedLinkedIds(db, teacherId);
+
+  const audience = await effectiveAudienceIds(db, teacherId, assessmentId);
+  await removeAssignmentsOutsideAudience(db, assessmentId, audience);
+
   const assigned = await assignedIdsFor(db, assessmentId);
-  const missing = missingAssignments(linked, assigned);
+  const missing = missingAssignments(audience.ids, assigned);
+
   for (const studentId of missing) {
     await db
       .prepare(
@@ -583,7 +687,7 @@ export async function setAudienceEveryone(
     .prepare("UPDATE assessments SET audience_mode = 'auto_all' WHERE id = ? AND teacher_id = ?")
     .bind(assessmentId, teacherId)
     .run();
-  return { count: linked.length };
+  return { count: audience.ids.length };
 }
 
 export async function toggleAssignment(
@@ -603,6 +707,12 @@ export async function toggleAssignment(
     .bind(teacherId, studentId)
     .first<{ one: number }>();
   if (!link) throw notFound();
+
+  const audience = await effectiveAudienceIds(db, teacherId, assessmentId);
+  if (on && audience.hasGroupLinks && !audience.ids.includes(studentId)) {
+    throw notFound();
+  }
+
   if (on) {
     await db
       .prepare(
@@ -618,9 +728,9 @@ export async function toggleAssignment(
   }
   // Keep the audience marker honest with the boxes (same rule as the
   // builder UI: full coverage means "everyone" again).
-  const linked = await approvedLinkedIds(db, teacherId);
+  await removeAssignmentsOutsideAudience(db, assessmentId, audience);
   const assigned = await assignedIdsFor(db, assessmentId);
-  const mode = modeFromCoverage(linked, assigned);
+  const mode = modeFromCoverage(audience.ids, assigned);
   await db
     .prepare("UPDATE assessments SET audience_mode = ? WHERE id = ? AND teacher_id = ?")
     .bind(mode, assessmentId, teacherId)
