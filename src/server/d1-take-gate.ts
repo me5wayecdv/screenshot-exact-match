@@ -14,6 +14,15 @@
  *    earlier everyone-publish, or left behind after a group change)
  *    is NOT sufficient on its own once a group link exists.
  *
+ * Rule 4 is NOT written out here: it comes from the shared
+ * src/server/d1-assessment-audience.ts, which the Durable Object's
+ * config loader (take-session-logic.ts loadExamConfig) reads as well, so
+ * the gate and the DO cannot disagree about what "in the audience"
+ * means. The shared module answers for one student with a single-row
+ * LIMIT 1 query, so this gate never loads a cohort to answer for one
+ * student, and the per-group membership loop it used to run (an N+1 on a
+ * hot path) is gone.
+ *
  * The parent phone is NOT checked here: it is a requirement of a NEW
  * attempt, not of loading the exam page, and the DO caches this gate
  * per student (see d1-parent-phone.ts and the start paths).
@@ -24,6 +33,7 @@
  */
 
 import type { D1Database } from "@/server/d1-auth-store";
+import { studentGroupAudience } from "@/server/d1-assessment-audience";
 
 export type TakeGateResult =
   | { allowed: true }
@@ -63,22 +73,14 @@ export async function canTakeAssessment(
     .bind(assessmentId, studentId)
     .first<{ one: number }>();
   if (!assignment) return { allowed: false, reason: "NOT_ASSIGNED" };
-  const links = await db
-    .prepare("SELECT group_id FROM group_exams WHERE assessment_id = ?")
-    .bind(assessmentId)
-    .all<{ group_id: string }>();
-  const groupIds = (links.results ?? []).map((r) => r.group_id);
-  if (groupIds.length === 0) return { allowed: true };
-  // At least one linked group must have this student as an APPROVED member.
-  for (const groupId of groupIds) {
-    const member = await db
-      .prepare(
-        "SELECT 1 AS one FROM group_members " +
-          "WHERE group_id = ? AND student_id = ? AND status = 'approved'",
-      )
-      .bind(groupId, studentId)
-      .first<{ one: number }>();
-    if (member) return { allowed: true };
+  // Group half of the rule, from the shared audience filter. The answer
+  // is three-way on purpose: "ungrouped" means the assignment row above
+  // is the whole rule, "member" is a real approved membership, and only
+  // "not_member" denies. A boolean would let a later edit read "no group
+  // links" as "is a member" and fail open, which is how C-2 happened.
+  const groupAudience = await studentGroupAudience(db, assessmentId, studentId);
+  if (groupAudience === "not_member") {
+    return { allowed: false, reason: "NOT_GROUP_MEMBER" };
   }
-  return { allowed: false, reason: "NOT_GROUP_MEMBER" };
+  return { allowed: true };
 }
