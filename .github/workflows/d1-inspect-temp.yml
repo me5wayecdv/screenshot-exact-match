@@ -1,7 +1,6 @@
 name: Qemmini D1 Inspect (temp)
 # TEMPORARY read-only inspection workflow for the LIVE Qemmini D1.
-# Talks to the Cloudflare D1 query API directly (no wrangler, no install).
-# Every statement is a SELECT or PRAGMA. Results go to the job summary.
+# Talks to the Cloudflare D1 query API directly. SELECT / PRAGMA only.
 # Deleted right after use.
 on:
   workflow_dispatch:
@@ -30,17 +29,18 @@ jobs:
               -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
               -H "Content-Type: application/json" \
               --data "$payload" -o /tmp/out.json -w "http_status=%{http_code}\n" | tee /tmp/status.txt
-            head -c 8000 /tmp/out.json >> "$GITHUB_STEP_SUMMARY" || true
+            head -c 12000 /tmp/out.json >> "$GITHUB_STEP_SUMMARY" || true
             echo '' >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             echo "===== ${label} ====="
             cat /tmp/status.txt
-            head -c 8000 /tmp/out.json
+            head -c 12000 /tmp/out.json
             echo
           }
-          q tables "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;"
-          q schema_sql "SELECT name, sql FROM sqlite_master WHERE type='table' AND name IN ('auth_users','users','profiles');"
-          q schema_pragma "PRAGMA table_info(auth_users);"
-          q accounts_newest_50 "SELECT id, email, role, status, created_at FROM auth_users ORDER BY created_at DESC LIMIT 50;"
-          q counts_by_role_status "SELECT role, status, COUNT(*) AS n FROM auth_users GROUP BY role, status ORDER BY n DESC;"
+          q users_newest_50 "SELECT id, email, status, provider, created_at, last_sign_in_at FROM auth_users ORDER BY created_at DESC LIMIT 50;"
+          q counts_by_status "SELECT status, COUNT(*) AS n FROM auth_users GROUP BY status ORDER BY n DESC;"
+          q user_roles_schema "SELECT sql FROM sqlite_master WHERE type='table' AND name='user_roles';"
+          q user_roles_rows "SELECT * FROM user_roles LIMIT 100;"
+          q teacher_profiles_schema "SELECT sql FROM sqlite_master WHERE type='table' AND name='teacher_profiles';"
+          q teacher_profiles_rows "SELECT * FROM teacher_profiles LIMIT 25;"
           exit 0
