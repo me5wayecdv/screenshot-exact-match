@@ -38,6 +38,7 @@
 
 import { createServerFn } from "@tanstack/react-start";
 import type { D1Database } from "@/server/d1-auth-store";
+import { approvedGroupMemberIds } from "@/server/d1-assessment-audience";
 import type { AuthSession } from "@/lib/cloudflare-auth";
 import { requireCloudflareAuth } from "@/server/d1-session";
 import { GroupError, isGroupOwner, isTeacherRole } from "@/server/d1-groups";
@@ -158,11 +159,7 @@ export async function assignGroupExam(
   // approved members.
   const audience = await effectiveAudienceIds(db, teacherId, assessmentId);
   await removeAssignmentsOutsideAudience(db, assessmentId, audience);
-  const { results: approved } = await db
-    .prepare("SELECT student_id FROM group_members WHERE group_id = ? AND status = 'approved'")
-    .bind(groupId)
-    .all<{ student_id: string }>();
-  const approvedIds = (approved ?? []).map((r) => r.student_id);
+  const approvedIds = await approvedGroupMemberIds(db, groupId);
   let count = 0;
   if (approvedIds.length > 0) {
     const { results: existing } = await db
