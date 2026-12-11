@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 
 /*
- * Tones map to roles, not to colours:
- *   primary  teal    the product acted (auto-graded, approved)
- *   accent   bronze  the teacher decided
- *   warning  amber   needs a look (pending, low confidence)
- *   danger   clay    rejected, ended, errors
+ * Tones map to roles, not to colours (design v3, see src/styles.css):
+ *   primary  palm   the product acted (auto-graded, suggested)
+ *   accent   clay   the teacher decided
+ *   warning  amber  needs a look (pending, low confidence)
+ *   danger   brick  rejected, ended, errors
  * Each pill is a hairline border on a faint tint of the same role, so the
  * meaning survives without colour too: the text always says the state.
  */
@@ -37,7 +37,7 @@ export const statusTone: Record<string, Tone> = {
   archived: "neutral",
   submitted: "info",
   awaiting_review: "warning",
-  // Approval is the teacher's decision: bronze, not the product's teal.
+  // Approval is the teacher's decision: clay, not the product's palm.
   approved: "accent",
   released: "success",
   not_graded: "neutral",
